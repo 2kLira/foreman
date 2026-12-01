@@ -6,16 +6,16 @@
 <text x="190.0" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">0s</text>
 <line x1="302.6" x2="302.6" y1="72" y2="294" stroke="#ececec"/>
 <text x="302.6" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">1s</text>
-<line x1="415.2" x2="415.2" y1="72" y2="294" stroke="#ececec"/>
-<text x="415.2" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">2s</text>
-<line x1="527.8" x2="527.8" y1="72" y2="294" stroke="#ececec"/>
-<text x="527.8" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">3s</text>
-<line x1="640.4" x2="640.4" y1="72" y2="294" stroke="#ececec"/>
-<text x="640.4" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">4s</text>
-<line x1="753.0" x2="753.0" y1="72" y2="294" stroke="#ececec"/>
-<text x="753.0" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">5s</text>
-<line x1="865.6" x2="865.6" y1="72" y2="294" stroke="#ececec"/>
-<text x="865.6" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">6s</text>
+<line x1="415.3" x2="415.3" y1="72" y2="294" stroke="#ececec"/>
+<text x="415.3" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">2s</text>
+<line x1="527.9" x2="527.9" y1="72" y2="294" stroke="#ececec"/>
+<text x="527.9" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">3s</text>
+<line x1="640.5" x2="640.5" y1="72" y2="294" stroke="#ececec"/>
+<text x="640.5" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">4s</text>
+<line x1="753.2" x2="753.2" y1="72" y2="294" stroke="#ececec"/>
+<text x="753.2" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">5s</text>
+<line x1="865.8" x2="865.8" y1="72" y2="294" stroke="#ececec"/>
+<text x="865.8" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">6s</text>
 <text x="20" y="98" font-size="12" fill="#1a1a1a">planner</text>
 <line x1="190" x2="950" y1="112.0" y2="112.0" stroke="#ececec"/>
 <text x="20" y="132" font-size="12" fill="#1a1a1a">s1  Cost comparison</text>
@@ -32,44 +32,44 @@
 <text x="196.2" y="99" font-size="10.5" fill="#ffffff">plan</text>
 <rect x="229.8" y="119" width="65.4" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s1: attempt 1, confidence 0.82 (580 ms)</title></rect>
 <text x="235.8" y="133" font-size="10.5" fill="#ffffff">ok</text>
-<rect x="229.9" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 1 failed (upstream timeout (call #1)) (500 ms)</title></rect>
-<text x="235.9" y="167" font-size="10.5" fill="#ffffff">timeout</text>
 <rect x="229.9" y="187" width="94.6" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s3: attempt 1, confidence 0.82 (840 ms)</title></rect>
 <text x="235.9" y="201" font-size="10.5" fill="#ffffff">ok</text>
-<rect x="286.2" y="153" width="11.3" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 2 (100 ms)</title></rect>
-<rect x="297.5" y="153" width="56.4" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 2 failed (upstream timeout (call #2)) (500 ms)</title></rect>
-<text x="303.5" y="167" font-size="10.5" fill="#ffffff">timeout</text>
+<rect x="229.9" y="153" width="56.4" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 1 failed (upstream timeout (call #1)) (501 ms)</title></rect>
+<text x="235.9" y="167" font-size="10.5" fill="#ffffff">timeout</text>
+<rect x="286.3" y="153" width="11.3" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 2 (100 ms)</title></rect>
+<rect x="297.6" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 2 failed (upstream timeout (call #2)) (500 ms)</title></rect>
+<text x="303.6" y="167" font-size="10.5" fill="#ffffff">timeout</text>
 <rect x="353.9" y="153" width="22.6" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 3 (200 ms)</title></rect>
-<rect x="376.4" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker exhausted s2: 3 attempts, last error: upstream timeout (call #3) (500 ms)</title></rect>
-<text x="382.4" y="167" font-size="10.5" fill="#ffffff">timeout</text>
-<line x1="453.2" x2="453.2" y1="117" y2="141" stroke="#0aac23" stroke-width="2"><title>judge accept s1: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
-<text x="458.2" y="133" font-size="10.5" fill="#1a1a1a">✓ llm</text>
-<line x1="432.9" x2="432.9" y1="151" y2="175" stroke="#dc3c3d" stroke-width="2"><title>judge reject s2: [worker] score 0.00. Worker failed: upstream timeout (call #3) (0 ms)</title></line>
-<text x="437.9" y="167" font-size="10.5" fill="#1a1a1a">✕</text>
-<line x1="453.3" x2="453.3" y1="185" y2="209" stroke="#0aac23" stroke-width="2"><title>judge accept s3: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
-<text x="458.3" y="201" font-size="10.5" fill="#1a1a1a">✓ llm</text>
-<line x1="475.8" x2="475.8" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : revise after round 1 (0 ms)</title></line>
-<text x="480.8" y="235" font-size="10.5" fill="#1a1a1a">revise</text>
-<rect x="476.0" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 1 failed (upstream timeout (call #4)) (500 ms)</title></rect>
-<text x="482.0" y="167" font-size="10.5" fill="#ffffff">timeout</text>
-<rect x="532.3" y="153" width="11.3" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 2 (100 ms)</title></rect>
-<rect x="543.6" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 2 failed (upstream timeout (call #5)) (500 ms)</title></rect>
-<text x="549.6" y="167" font-size="10.5" fill="#ffffff">timeout</text>
-<rect x="599.9" y="153" width="22.5" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 3 (200 ms)</title></rect>
-<rect x="622.5" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker exhausted s2: 3 attempts, last error: upstream timeout (call #6) (500 ms)</title></rect>
-<text x="628.5" y="167" font-size="10.5" fill="#ffffff">timeout</text>
-<line x1="679.0" x2="679.0" y1="151" y2="175" stroke="#dc3c3d" stroke-width="2"><title>judge reject s2: [worker] score 0.00. Worker failed: upstream timeout (call #6) (0 ms)</title></line>
-<text x="684.0" y="167" font-size="10.5" fill="#1a1a1a">✕</text>
-<line x1="701.6" x2="701.6" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : revise after round 2 (0 ms)</title></line>
-<text x="706.6" y="235" font-size="10.5" fill="#1a1a1a">revise</text>
-<rect x="701.7" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 1 failed (upstream timeout (call #7)) (500 ms)</title></rect>
-<text x="707.7" y="167" font-size="10.5" fill="#ffffff">timeout</text>
-<rect x="758.0" y="153" width="11.4" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 2 (102 ms)</title></rect>
-<rect x="769.4" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 2 failed (upstream timeout (call #8)) (500 ms)</title></rect>
-<text x="775.4" y="167" font-size="10.5" fill="#ffffff">timeout</text>
-<rect x="825.8" y="153" width="22.5" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 3 (200 ms)</title></rect>
-<rect x="848.3" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker exhausted s2: 3 attempts, last error: upstream timeout (call #9) (500 ms)</title></rect>
-<text x="854.3" y="167" font-size="10.5" fill="#ffffff">timeout</text>
+<rect x="376.5" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker exhausted s2: 3 attempts, last error: upstream timeout (call #3) (500 ms)</title></rect>
+<text x="382.5" y="167" font-size="10.5" fill="#ffffff">timeout</text>
+<line x1="453.4" x2="453.4" y1="117" y2="141" stroke="#0aac23" stroke-width="2"><title>judge accept s1: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
+<text x="458.4" y="133" font-size="10.5" fill="#1a1a1a">✓ llm</text>
+<line x1="433.2" x2="433.2" y1="151" y2="175" stroke="#dc3c3d" stroke-width="2"><title>judge reject s2: [worker] score 0.00. Worker failed: upstream timeout (call #3) (0 ms)</title></line>
+<text x="438.2" y="167" font-size="10.5" fill="#1a1a1a">✕</text>
+<line x1="453.5" x2="453.5" y1="185" y2="209" stroke="#0aac23" stroke-width="2"><title>judge accept s3: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
+<text x="458.5" y="201" font-size="10.5" fill="#1a1a1a">✓ llm</text>
+<line x1="476.1" x2="476.1" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : revise after round 1 (0 ms)</title></line>
+<text x="481.1" y="235" font-size="10.5" fill="#1a1a1a">revise</text>
+<rect x="476.2" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 1 failed (upstream timeout (call #4)) (500 ms)</title></rect>
+<text x="482.2" y="167" font-size="10.5" fill="#ffffff">timeout</text>
+<rect x="532.5" y="153" width="11.3" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 2 (100 ms)</title></rect>
+<rect x="543.8" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 2 failed (upstream timeout (call #5)) (500 ms)</title></rect>
+<text x="549.8" y="167" font-size="10.5" fill="#ffffff">timeout</text>
+<rect x="600.2" y="153" width="22.5" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 3 (200 ms)</title></rect>
+<rect x="622.7" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker exhausted s2: 3 attempts, last error: upstream timeout (call #6) (500 ms)</title></rect>
+<text x="628.7" y="167" font-size="10.5" fill="#ffffff">timeout</text>
+<line x1="679.2" x2="679.2" y1="151" y2="175" stroke="#dc3c3d" stroke-width="2"><title>judge reject s2: [worker] score 0.00. Worker failed: upstream timeout (call #6) (0 ms)</title></line>
+<text x="684.2" y="167" font-size="10.5" fill="#1a1a1a">✕</text>
+<line x1="701.7" x2="701.7" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : revise after round 2 (0 ms)</title></line>
+<text x="706.7" y="235" font-size="10.5" fill="#1a1a1a">revise</text>
+<rect x="701.8" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 1 failed (upstream timeout (call #7)) (500 ms)</title></rect>
+<text x="707.8" y="167" font-size="10.5" fill="#ffffff">timeout</text>
+<rect x="758.2" y="153" width="11.3" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 2 (100 ms)</title></rect>
+<rect x="769.5" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker retry s2: attempt 2 failed (upstream timeout (call #8)) (500 ms)</title></rect>
+<text x="775.5" y="167" font-size="10.5" fill="#ffffff">timeout</text>
+<rect x="825.8" y="153" width="22.6" height="20" rx="4" fill="#d9d9d9" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker backoff s2: before attempt 3 (200 ms)</title></rect>
+<rect x="848.4" y="153" width="56.3" height="20" rx="4" fill="#dc3c3d" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker exhausted s2: 3 attempts, last error: upstream timeout (call #9) (500 ms)</title></rect>
+<text x="854.4" y="167" font-size="10.5" fill="#ffffff">timeout</text>
 <line x1="904.8" x2="904.8" y1="151" y2="175" stroke="#dc3c3d" stroke-width="2"><title>judge reject s2: [worker] score 0.00. Worker failed: upstream timeout (call #9) (0 ms)</title></line>
 <text x="909.8" y="167" font-size="10.5" fill="#1a1a1a">✕ worker</text>
 <line x1="904.8" x2="904.8" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : give_up after round 3 (0 ms)</title></line>

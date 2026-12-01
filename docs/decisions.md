@@ -110,3 +110,32 @@ fails Hypothesis shrinks it to a minimal case. A documented bound that is never 
 **Why.** Graph nodes pass dictionaries around, which is exactly where typos and None leaks hide. Typing the
 state, node updates and provider protocol caught a real gap (an `ok` result whose output could be `None`
 reaching the rules) that is now an explicit assertion.
+
+## 15. Verify citations mechanically, before any reviewer
+
+**Decision.** With a corpus, workers must cite with verbatim quotes, and the judge checks each quote against
+the source text before a reviewer sees the answer.
+
+**Why.** A fabricated quote in fluent, on topic prose is the failure a model reviewer is worst at, and the
+cheapest to check exactly. Adding fabricated citations to the benchmark's fault mix showed the plain judge
+loop letting 28% of answers through wrong at a 30% fault rate; the free check took that to zero. Retrieval is
+TF-IDF on purpose: no model downloads, no service, and it is not the interesting part.
+
+## 16. Measure the judge on data it was not built from
+
+**Decision.** A hand written, labelled set of answers and `foreman calibrate`, kept separate from the
+scripted provider that generates benchmark answers.
+
+**Why.** The benchmark can only find failures I inject, and I wrote both the faults and the judge. The
+calibration set includes families the offline judge cannot catch (vague answers, answers that misstate
+their own source) and shows it, with numbers. I did not tune the offline reviewers to that set: doing so
+would make the page look better and mean nothing. Its job is to be the harness for the live judge.
+
+## 17. Cancellation is cooperative
+
+**Decision.** `cancel()` sets an event; workers check it before each attempt and wake from backoff on it,
+the judge treats it like a spent budget.
+
+**Why.** Killing threads mid call leaves paid for work unusable and state ambiguous. A cooperative stop
+returns within one model call, keeps every verified answer, and reuses the budget path, so there is one way
+a run ends early, not two.

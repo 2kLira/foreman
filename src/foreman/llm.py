@@ -24,7 +24,15 @@ ROLES = ("planner", "worker", "judge", "audit", "coverage", "synthesizer")
 
 
 class TransientLLMError(RuntimeError):
-    """Timeouts, rate limits, 5xx. Worth retrying."""
+    """Timeouts, rate limits, 5xx. Worth retrying.
+
+    `retry_after` carries the provider's own hint (the Retry-After header on a
+    429) and overrides the computed backoff when it is longer.
+    """
+
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class LLM(Protocol):
@@ -32,7 +40,7 @@ class LLM(Protocol):
 
     def plan(self, task: str, existing: list[Subtask], missing: list[str]) -> Plan: ...
 
-    def work(self, task: str, subtask: Subtask, feedback: str | None) -> WorkerOutput: ...
+    def work(self, task: str, subtask: Subtask, feedback: str | None, context: str | None = None) -> WorkerOutput: ...
 
     def review(self, task: str, subtask: Subtask, output: WorkerOutput) -> LLMReview: ...
 

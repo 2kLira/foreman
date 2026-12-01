@@ -68,10 +68,10 @@ def test_planner_cannot_clobber_existing_ids():
 
 def test_unexpected_worker_exception_degrades_instead_of_crashing():
     class Broken(ScriptedLLM):
-        def work(self, task, subtask, feedback):
+        def work(self, task, subtask, feedback, context=None):
             if subtask.id == "s3":
                 raise ValueError("model returned invalid JSON")
-            return super().work(task, subtask, feedback)
+            return super().work(task, subtask, feedback, context)
 
     s = run(TASK, Broken(PLAN), PipelineConfig(max_rounds=2, backoff_base=0))
     assert s["verdict"] == "give_up"
@@ -150,15 +150,15 @@ def test_random_faults_are_reproducible():
     assert a["verdict"] == b["verdict"] and a["final"] == b["final"]
 
 
-def test_benchmark_judge_and_audit_remove_silent_failures():
+def test_each_judge_layer_removes_its_share_of_silent_failures():
     from foreman.bench import CONFIGS, measure
 
     no_judge = measure(CONFIGS["retry only"], 0.3, runs=40)
     loop = measure(CONFIGS["judge loop"], 0.3, runs=40)
-    audited = measure(CONFIGS["judge loop + audit (default)"], 0.3, runs=40)
-    assert loop.wrong < no_judge.wrong / 2
-    assert audited.wrong == 0 < loop.wrong  # the audit closes exactly the gap the plain judge leaves
-    assert audited.correct >= loop.correct
+    audited = measure(CONFIGS["+ audit"], 0.3, runs=40)
+    grounded = measure(CONFIGS["+ audit + grounding (default)"], 0.3, runs=40)
+    assert no_judge.wrong > loop.wrong > audited.wrong > grounded.wrong == 0
+    assert grounded.correct >= audited.correct
 
 
 def test_timeline_renders_valid_svg():

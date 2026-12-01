@@ -9,6 +9,7 @@ state = Execution(llm, cfg, checkpointer=saver, thread_id=tid).resume(on_event=p
 
 from __future__ import annotations
 
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -37,7 +38,8 @@ class Execution:
         thread_id: str | None = None,
     ) -> None:
         self.checkpointer = checkpointer or make_checkpointer()
-        self.graph = build_graph(llm, cfg, self.checkpointer)
+        self.stop = threading.Event()
+        self.graph = build_graph(llm, cfg, self.checkpointer, self.stop)
         self.thread_id = thread_id or uuid.uuid4().hex[:8]
         self.config: RunnableConfig = {"recursion_limit": 100, "configurable": {"thread_id": self.thread_id}}
         self.interrupt: dict[str, Any] | None = None
@@ -54,6 +56,10 @@ class Execution:
     ) -> PipelineState:
         """Resume a run that is paused on a human review."""
         return self._drive(Command(resume=decision.model_dump()), on_event, decide)
+
+    def cancel(self) -> None:
+        """Cooperative cancel: no new attempts or rounds; the run ends with what is verified."""
+        self.stop.set()
 
     @property
     def paused(self) -> bool:

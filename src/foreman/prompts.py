@@ -20,7 +20,7 @@ and give an honest confidence between 0 and 1.
 Overall task: {task}
 Your subtask: {title}
 Instructions: {instructions}
-{feedback}"""
+{context}{feedback}"""
 
 JUDGE = """You are a strict reviewer. Score from 0 to 1 how well this answer solves the subtask
 (relevance, specificity, correctness). Give one or two sentences of actionable feedback.
@@ -47,6 +47,16 @@ Task: {task}
 Results:
 {results}
 Gaps: {gaps}"""
+
+
+def worker_context(context: str | None) -> str:
+    if not context:
+        return ""
+    return (
+        "Sources you may use. Every claim must be backed by an entry in `citations` with the document id in\n"
+        "brackets as `source` and an exact, verbatim sentence from that document as `quote`. Never cite\n"
+        "anything that is not below.\n" + context + "\n"
+    )
 
 
 def worker_feedback(feedback: str | None) -> str:

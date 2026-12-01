@@ -4,6 +4,7 @@
     GET  /runs/{id}                 status, verdict, answer, pending question, usage
     GET  /runs/{id}/events?after=n  Server-Sent Events: replay from n, then live until done or paused
     POST /runs/{id}/decision        answer a paused human review, the run continues
+    POST /runs/{id}/cancel          stop cooperatively, ship what is verified
     GET  /healthz
     GET  /                          a small live viewer
 
@@ -102,7 +103,7 @@ class Run:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="foreman", version="0.3.0", description="Planner, parallel workers and a judge.")
+    app = FastAPI(title="foreman", version="0.4.0", description="Planner, parallel workers and a judge.")
     runs: dict[str, Run] = {}
 
     def drive(run: Run, step: Any) -> None:
@@ -170,6 +171,24 @@ def create_app() -> FastAPI:
         threading.Thread(
             target=drive, args=(run, lambda: run.execution.answer(decision, run.push)), daemon=True
         ).start()
+        return run.view()
+
+    @app.post("/runs/{run_id}/cancel")
+    def cancel(run_id: str) -> RunView:
+        """Cooperative: in flight calls finish, nothing new starts, the answer ships with what is verified."""
+        run = get(run_id)
+        with run.cond:
+            status = run.status
+            if status in ("done", "failed"):
+                raise HTTPException(409, f"run is already {status}")
+            run.execution.cancel()
+            if status == "paused":
+                run.status = "running"
+        if status == "paused":
+            note = HumanDecision(action="accept_partial", note="cancelled")
+            threading.Thread(
+                target=drive, args=(run, lambda: run.execution.answer(note, run.push)), daemon=True
+            ).start()
         return run.view()
 
     @app.get("/runs/{run_id}/events")

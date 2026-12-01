@@ -7,15 +7,18 @@ easy to compare side by side.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
+from .corpus import Corpus
 from .graph import PipelineConfig
 from .llm import Usage
 from .models import HumanDecision, Subtask
 from .providers.scripted import ProcessCrash, ScriptedLLM
 from .runner import Execution, OnEvent
 from .state import Event, PipelineState
+
+DEMO_CORPUS = Corpus.bundled()
 
 TASK = "Should a 12 person startup move its backend from Heroku to AWS, Fly.io or Render this quarter?"
 
@@ -48,6 +51,11 @@ class Scenario:
     coverage_gaps: list[list[str]] = field(default_factory=list)
     config: PipelineConfig = field(default_factory=PipelineConfig)
     decisions: list[HumanDecision] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        # every scenario researches against the same bundled notes, so citations are checked everywhere
+        if self.config.corpus is None:
+            self.config = replace(self.config, corpus=DEMO_CORPUS)
 
     def llm(self, latency_scale: float = 0.0) -> ScriptedLLM:
         return ScriptedLLM(PLAN, self.behaviors, self.coverage_gaps, latency_scale=latency_scale)
@@ -124,6 +132,15 @@ SCENARIOS: dict[str, Scenario] = {
             "It passes every hard rule, so only the judge's semantic review catches it.",
             expect="2 rounds, s3 rejected by the LLM layer (not the rules), then accepted.",
             behaviors={"s3": ["off_topic", "ok"]},
+        ),
+        Scenario(
+            name="hallucinated_citation",
+            title="Worker 2 invents a source",
+            story="s2 writes a strong, on topic answer and backs it with a quote from a real document in the "
+            "corpus. The quote is not in that document. Rules pass, the LLM review passes, the audit is never "
+            "triggered. The grounding check compares the quote against the source text and rejects it.",
+            expect="2 rounds, s2 rejected by [grounding], redone with verbatim quotes, verdict accept.",
+            behaviors={"s2": ["hallucinate", "ok"]},
         ),
         Scenario(
             name="replan",

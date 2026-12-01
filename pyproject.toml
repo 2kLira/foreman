@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "foreman"
-version = "0.3.0"
-description = "Planner, parallel workers with retry, an LLM judge, checkpoints and human review, orchestrated with LangGraph."
+version = "0.4.0"
+description = "Planner, parallel workers and a layered, calibrated judge with grounding, checkpoints and human review, on LangGraph."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -20,6 +20,7 @@ dependencies = [
 anthropic = ["langchain-anthropic>=0.3"]
 durable = ["langgraph-checkpoint-sqlite>=2"]
 server = ["fastapi>=0.110", "uvicorn>=0.29"]
+otel = ["opentelemetry-sdk>=1.25"]
 dev = [
   "pytest>=8",
   "ruff>=0.6",
@@ -29,6 +30,7 @@ dev = [
   "fastapi>=0.110",
   "uvicorn>=0.29",
   "langgraph-checkpoint-sqlite>=2",
+  "opentelemetry-sdk>=1.25",
 ]
 
 [project.scripts]

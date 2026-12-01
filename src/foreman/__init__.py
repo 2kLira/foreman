@@ -33,4 +33,4 @@ __all__ = [
     "run",
     "worst_case_calls",
 ]
-__version__ = "0.3.0"
+__version__ = "0.4.0"

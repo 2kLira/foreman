@@ -21,10 +21,12 @@ where it died: workers that already finished are not called again.
 
 from __future__ import annotations
 
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
-from typing import cast
+from typing import Any, cast
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
@@ -34,6 +36,8 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import RetryPolicy, Send, interrupt
 
 from . import rules
+from .corpus import Corpus
+from .judging import judge_output
 from .llm import LLM, TransientLLMError
 from .models import HumanDecision, Review, Subtask, WorkerResult
 from .state import Event, PipelineState, Update, WorkerInput
@@ -50,9 +54,13 @@ class PipelineConfig:
     check_coverage: bool = True
     judge_enabled: bool = True  # False accepts any answer that arrives (benchmark baseline)
     human_review: bool = False  # interrupt for a human decision instead of giving up
+    max_concurrency: int | None = None  # cap on simultaneous model calls across workers and reviews
     max_model_calls: int | None = None  # hard budgets, checked between rounds
     max_cost_usd: float | None = None
     rule_config: rules.RuleConfig = field(default_factory=rules.RuleConfig)
+    corpus: Corpus | None = None  # with a corpus, workers get retrieved context and citations are verified
+    grounding: bool = True  # check citations against the corpus (no effect without one)
+    retrieval_k: int = 2
 
 
 def worst_case_calls(cfg: PipelineConfig) -> int:
@@ -69,7 +77,7 @@ def worst_case_calls(cfg: PipelineConfig) -> int:
 
 # Types that live in checkpoints. LangGraph's serializer wants them allowlisted.
 _CHECKPOINT_TYPES = [
-    ("foreman.models", n) for n in ("Subtask", "WorkerOutput", "WorkerResult", "Review", "HumanDecision")
+    ("foreman.models", n) for n in ("Subtask", "Citation", "WorkerOutput", "WorkerResult", "Review", "HumanDecision")
 ] + [("foreman.state", "Event")]
 
 
@@ -95,9 +103,19 @@ def initial_state(task: str) -> PipelineState:
 
 
 def build_graph(
-    llm: LLM, cfg: PipelineConfig | None = None, checkpointer: BaseCheckpointSaver[str] | None = None
+    llm: LLM,
+    cfg: PipelineConfig | None = None,
+    checkpointer: BaseCheckpointSaver[str] | None = None,
+    stop: threading.Event | None = None,
 ) -> CompiledStateGraph[PipelineState, None, PipelineState, PipelineState]:
+    """`stop`, when set, cancels cooperatively: workers skip remaining attempts and the
+    judge ends the run with what is already verified."""
     cfg = cfg or PipelineConfig()
+    stop = stop or threading.Event()
+    # one semaphore for every concurrent model call, so a fan out of 6 workers cannot exceed a provider limit
+    slot: AbstractContextManager[Any] = (
+        threading.BoundedSemaphore(cfg.max_concurrency) if cfg.max_concurrency else nullcontext()
+    )
     if cfg.human_review and checkpointer is None:
         checkpointer = make_checkpointer()  # interrupts need somewhere to park the run
     coordinator_retry = RetryPolicy(
@@ -161,17 +179,23 @@ def build_graph(
             )
         ]
         last_error, attempt = "", 0
+        context = cfg.corpus.context(f"{st.title} {st.instructions}", cfg.retrieval_k) if cfg.corpus else None
         for attempt in range(1, cfg.worker_max_attempts + 1):
+            if stop.is_set():
+                last_error = "cancelled"
+                events.append(Event.now("worker", "cancelled", st.id, f"before attempt {attempt}"))
+                break
             t0 = time.time()
             try:
-                out = llm.work(state["task"], st, state["feedback"])
+                with slot:
+                    out = llm.work(state["task"], st, state["feedback"], context)
             except TransientLLMError as e:
                 last_error = str(e)
                 if attempt < cfg.worker_max_attempts:
-                    delay = cfg.backoff_base * 2 ** (attempt - 1)
+                    delay = max(cfg.backoff_base * 2 ** (attempt - 1), e.retry_after or 0.0)
                     events.append(Event.span("worker", "retry", t0, st.id, f"attempt {attempt} failed ({e})"))
                     t1 = time.time()
-                    time.sleep(delay)
+                    stop.wait(delay)  # sleeps, but wakes immediately on cancel
                     events.append(Event.span("worker", "backoff", t1, st.id, f"before attempt {attempt + 1}"))
                     continue
                 events.append(Event.span("worker", "exhausted", t0, st.id, f"{attempt} attempts, last error: {e}"))
@@ -190,6 +214,8 @@ def build_graph(
         return {"results": {st.id: result}, "trace": events}
 
     def over_budget() -> str | None:
+        if stop.is_set():
+            return "cancelled"
         used = llm.meter.total()
         if cfg.max_model_calls is not None and used.calls >= cfg.max_model_calls:
             return f"budget: {used.calls} of {cfg.max_model_calls} model calls used"
@@ -208,25 +234,9 @@ def build_graph(
         elif not cfg.judge_enabled:
             rev = Review(subtask_id=s.id, passed=True, score=1.0, feedback="Judge disabled.")
             layer = "off"
-        elif violations := rules.check(r.output, cfg.rule_config):
-            rev = Review(
-                subtask_id=s.id,
-                passed=False,
-                score=0.0,
-                rule_violations=violations,
-                feedback="Fix before resubmitting: " + "; ".join(violations) + ".",
-            )
-            layer = "rules"
         else:
-            lr = llm.review(task, s, r.output)
-            layer = "llm"
-            if cfg.pass_score <= lr.score < cfg.pass_score + cfg.audit_margin:
-                # a narrow pass is where a lenient reviewer is most often wrong: ask a stricter one
-                audit = llm.audit(task, s, r.output)
-                layer = "audit"
-                if audit.score < lr.score:
-                    lr = audit
-            rev = Review(subtask_id=s.id, passed=lr.score >= cfg.pass_score, score=lr.score, feedback=lr.feedback)
+            with slot:
+                rev, layer = judge_output(llm, cfg, task, s, r.output)
         kind = "accept" if rev.passed else "reject"
         return rev, Event.span("judge", kind, t0, s.id, f"[{layer}] score {rev.score:.2f}. {rev.feedback}")
 

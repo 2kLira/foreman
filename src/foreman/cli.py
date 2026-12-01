@@ -27,6 +27,7 @@ from .graph import PipelineConfig, build_graph, make_checkpointer
 from .llm import Meter
 from .models import HumanDecision
 from .providers.scripted import ScriptedLLM
+from .runner import OnEvent
 from .scenarios import PLAN, SCENARIOS, TASK, play
 from .state import Event, PipelineState
 
@@ -120,7 +121,7 @@ def ask_human(payload: dict[str, Any]) -> HumanDecision:
     return HumanDecision(action="retry" if action == "retry" else "accept_partial", note=note)
 
 
-def demo_one(name: str, latency: float, interactive: bool) -> None:
+def demo_one(name: str, latency: float, interactive: bool, otel: bool = False) -> None:
     sc = SCENARIOS[name]
     if interactive:
         sc = type(sc)(**{**sc.__dict__, "decisions": []})
@@ -132,15 +133,34 @@ def demo_one(name: str, latency: float, interactive: bool) -> None:
         )
     )
     t = time.perf_counter()
+    on_event: OnEvent = LivePrinter()
+    sink = None
+    if otel:
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
+
+        from .telemetry import OTelSink
+
+        provider = TracerProvider()
+        provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+        sink = OTelSink(provider.get_tracer("foreman"))
+        printer = on_event
+
+        def on_event(e: Event) -> None:
+            printer(e)
+            sink(e)
+
     if interactive:
         from .runner import Execution
 
         llm = sc.llm(latency)
-        state = Execution(llm, sc.config).start(TASK, LivePrinter(), ask_human)
+        state = Execution(llm, sc.config).start(TASK, on_event, ask_human)
         meter = llm.meter
     else:
-        p = play(sc, LivePrinter(), latency_scale=latency)
+        p = play(sc, on_event, latency_scale=latency)
         state, meter = p.state, p.llm.meter
+    if sink:
+        sink.close(state)
     st = stats(state)
     console.print(Panel(state["final"], title=f"final answer ({st['verdict']})", expand=False))
     console.print(usage_table(meter, "usage (simulated tokens, placeholder prices)"))
@@ -186,10 +206,15 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--all", action="store_true", help="stream every scenario")
     d.add_argument("--fast", action="store_true", help="no simulated latency")
     d.add_argument("-i", "--interactive", action="store_true", help="answer human reviews yourself")
+    d.add_argument("--otel", action="store_true", help="also emit OpenTelemetry spans to the console")
 
     b = sub.add_parser("bench", help="fault injection benchmark")
     b.add_argument("--runs", type=int, default=200)
     b.add_argument("--out", default=None, help="write the markdown report and SVG chart next to this path")
+
+    cal = sub.add_parser("calibrate", help="measure the judge against labelled answers")
+    cal.add_argument("--provider", choices=["scripted", "anthropic"], default="scripted")
+    cal.add_argument("--out", default=None, help="write the markdown report and chart next to this path")
 
     tl = sub.add_parser("timeline", help="render a scenario as an SVG timeline")
     tl.add_argument("scenario", choices=list(SCENARIOS))
@@ -222,6 +247,10 @@ def main(argv: list[str] | None = None) -> int:
         from .bench import main as bench_main
 
         bench_main(args.runs, args.out)
+    elif args.cmd == "calibrate":
+        from .calibrate import run as calibrate
+
+        calibrate(args.provider, args.out)
     elif args.cmd == "timeline":
         from .timeline import render_scenario
 
@@ -242,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
         console.print(Panel(state["final"], title=f"final answer ({state['verdict']})"))
         console.print(usage_table(llm.meter, f"usage ({llm.model})"))
     elif args.scenario and not args.all:
-        demo_one(args.scenario, 0.0 if args.fast else 1.0, args.interactive)
+        demo_one(args.scenario, 0.0 if args.fast else 1.0, args.interactive, args.otel)
     elif args.all:
         for n in SCENARIOS:
             demo_one(n, 0.0 if args.fast else 1.0, False)

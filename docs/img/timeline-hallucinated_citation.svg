@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 344" width="980" height="344" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="980" height="344" fill="#ffffff"/>
+<text x="20" y="30" font-size="16" font-weight="600" fill="#1a1a1a">hallucinated_citation: Worker 2 invents a source</text>
+<text x="20" y="50" font-size="12" fill="#6b6b6b">simulated model latency, real orchestration</text>
+<line x1="190.0" x2="190.0" y1="72" y2="294" stroke="#ececec"/>
+<text x="190.0" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">0s</text>
+<line x1="313.6" x2="313.6" y1="72" y2="294" stroke="#ececec"/>
+<text x="313.6" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">0.5s</text>
+<line x1="437.1" x2="437.1" y1="72" y2="294" stroke="#ececec"/>
+<text x="437.1" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">1s</text>
+<line x1="560.7" x2="560.7" y1="72" y2="294" stroke="#ececec"/>
+<text x="560.7" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">1.5s</text>
+<line x1="684.3" x2="684.3" y1="72" y2="294" stroke="#ececec"/>
+<text x="684.3" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">2s</text>
+<line x1="807.8" x2="807.8" y1="72" y2="294" stroke="#ececec"/>
+<text x="807.8" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">2.5s</text>
+<line x1="931.4" x2="931.4" y1="72" y2="294" stroke="#ececec"/>
+<text x="931.4" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">3s</text>
+<text x="20" y="98" font-size="12" fill="#1a1a1a">planner</text>
+<line x1="190" x2="950" y1="112.0" y2="112.0" stroke="#ececec"/>
+<text x="20" y="132" font-size="12" fill="#1a1a1a">s1  Cost comparison</text>
+<line x1="190" x2="950" y1="146.0" y2="146.0" stroke="#ececec"/>
+<text x="20" y="166" font-size="12" fill="#1a1a1a">s2  Migration effort</text>
+<line x1="190" x2="950" y1="180.0" y2="180.0" stroke="#ececec"/>
+<text x="20" y="200" font-size="12" fill="#1a1a1a">s3  Operational risk</text>
+<line x1="190" x2="950" y1="214.0" y2="214.0" stroke="#ececec"/>
+<text x="20" y="234" font-size="12" fill="#1a1a1a">judge</text>
+<line x1="190" x2="950" y1="248.0" y2="248.0" stroke="#ececec"/>
+<text x="20" y="268" font-size="12" fill="#1a1a1a">synthesizer</text>
+<line x1="190" x2="950" y1="282.0" y2="282.0" stroke="#ececec"/>
+<rect x="190.6" y="85" width="86.6" height="20" rx="4" fill="#3a3a3a" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>planner plan : s1:Cost comparison, s2:Migration effort, s3:Operational risk (350 ms)</title></rect>
+<text x="196.6" y="99" font-size="10.5" fill="#ffffff">plan</text>
+<rect x="277.7" y="119" width="143.4" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s1: attempt 1, confidence 0.82 (580 ms)</title></rect>
+<text x="283.7" y="133" font-size="10.5" fill="#ffffff">ok</text>
+<rect x="278.0" y="187" width="207.7" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s3: attempt 1, confidence 0.82 (840 ms)</title></rect>
+<text x="284.0" y="201" font-size="10.5" fill="#ffffff">ok</text>
+<rect x="278.1" y="153" width="175.6" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s2: attempt 1, confidence 0.82 (710 ms)</title></rect>
+<text x="284.1" y="167" font-size="10.5" fill="#ffffff">ok</text>
+<line x1="530.7" x2="530.7" y1="117" y2="141" stroke="#0aac23" stroke-width="2"><title>judge accept s1: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
+<text x="535.7" y="133" font-size="10.5" fill="#1a1a1a">✓ llm</text>
+<line x1="486.3" x2="486.3" y1="151" y2="175" stroke="#dc3c3d" stroke-width="2"><title>judge reject s2: [grounding] score 0.00. Citations do not check out: quote not found in &#x27;migration-plan&#x27;: &quot;Fly.io is 90 percent cheaper than Heroku in every scenario w&quot;. Quote the sources verbatim. (0 ms)</title></line>
+<text x="491.3" y="167" font-size="10.5" fill="#1a1a1a">✕ grounding</text>
+<line x1="530.8" x2="530.8" y1="185" y2="209" stroke="#0aac23" stroke-width="2"><title>judge accept s3: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
+<text x="535.8" y="201" font-size="10.5" fill="#1a1a1a">✓ llm</text>
+<line x1="580.4" x2="580.4" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : revise after round 1 (0 ms)</title></line>
+<text x="585.4" y="235" font-size="10.5" fill="#1a1a1a">revise</text>
+<rect x="581.0" y="153" width="175.5" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s2: attempt 1, confidence 0.82 (710 ms)</title></rect>
+<text x="587.0" y="167" font-size="10.5" fill="#ffffff">ok</text>
+<line x1="801.3" x2="801.3" y1="151" y2="175" stroke="#0aac23" stroke-width="2"><title>judge accept s2: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
+<text x="806.3" y="167" font-size="10.5" fill="#1a1a1a">✓ llm</text>
+<line x1="850.9" x2="850.9" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : accept after round 2 (0 ms)</title></line>
+<text x="855.9" y="235" font-size="10.5" fill="#1a1a1a">accept</text>
+<rect x="851.1" y="255" width="98.9" height="20" rx="4" fill="#3a3a3a" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>synthesizer complete : 0 gap(s) (400 ms)</title></rect>
+<text x="857.1" y="269" font-size="10.5" fill="#ffffff">complete</text>
+<rect x="190" y="332" width="10" height="10" rx="2" fill="#0aac23"/>
+<text x="204" y="341" font-size="10.5" fill="#6b6b6b">model call ok / accepted</text>
+<rect x="370" y="332" width="10" height="10" rx="2" fill="#dc3c3d"/>
+<text x="384" y="341" font-size="10.5" fill="#6b6b6b">failed / rejected</text>
+<rect x="508" y="332" width="10" height="10" rx="2" fill="#d9d9d9"/>
+<text x="522" y="341" font-size="10.5" fill="#6b6b6b">backoff</text>
+<rect x="586" y="332" width="10" height="10" rx="2" fill="#3a3a3a"/>
+<text x="600" y="341" font-size="10.5" fill="#6b6b6b">coordinator</text>
+</svg>

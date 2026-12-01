@@ -12,11 +12,13 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from foreman import PipelineConfig, ScriptedLLM, run, worst_case_calls
+from foreman.corpus import Corpus
 from foreman.models import WorkerResult
 from foreman.providers.scripted import is_bad
 from foreman.scenarios import PLAN, TASK
 
-MODES = st.sampled_from(["ok", "timeout", "sloppy", "off_topic"])
+MODES = st.sampled_from(["ok", "timeout", "sloppy", "off_topic", "hallucinate"])
+CORPUS = Corpus.bundled()
 GAPS = st.sampled_from(["compliance", "security review", "team training", "vendor lock in"])
 
 
@@ -31,15 +33,17 @@ class Spy(ScriptedLLM):
 
 
 @st.composite
-def runs(draw: st.DrawFn) -> tuple[Spy, PipelineConfig]:
+def runs(draw: st.DrawFn, full_judge: bool = False) -> tuple[Spy, PipelineConfig]:
     behaviors = {s.id: draw(st.lists(MODES, min_size=1, max_size=8)) for s in PLAN}
     gaps = draw(st.lists(st.lists(GAPS, max_size=2, unique=True), max_size=3))
     cfg = PipelineConfig(
         max_rounds=draw(st.integers(1, 4)),
         worker_max_attempts=draw(st.integers(1, 3)),
-        audit_margin=draw(st.sampled_from([0.0, 0.1])),
-        judge_enabled=draw(st.booleans()),
+        audit_margin=0.1 if full_judge else draw(st.sampled_from([0.0, 0.1])),
+        judge_enabled=full_judge or draw(st.booleans()),
         max_model_calls=draw(st.none() | st.integers(4, 40)),
+        corpus=CORPUS if full_judge else draw(st.sampled_from([None, CORPUS])),
+        grounding=full_judge or draw(st.booleans()),
         backoff_base=0,
     )
     return Spy(PLAN, behaviors, gaps), cfg
@@ -103,11 +107,9 @@ def test_verdict_and_gaps_agree(case: tuple[Spy, PipelineConfig]) -> None:
 
 
 @SETTINGS
-@given(runs())
-def test_with_judge_and_audit_no_bad_answer_ever_ships(case: tuple[Spy, PipelineConfig]) -> None:
+@given(runs(full_judge=True))
+def test_with_every_judge_layer_on_no_bad_answer_ever_ships(case: tuple[Spy, PipelineConfig]) -> None:
     llm, cfg = case
-    if not cfg.judge_enabled or cfg.audit_margin == 0:
-        return
     run(TASK, llm, cfg)
     assert llm.synthesized is not None
     assert not any(is_bad(r.output) for r in llm.synthesized.values())

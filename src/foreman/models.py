@@ -25,12 +25,20 @@ class Plan(BaseModel):
     rationale: str = ""
 
 
+class Citation(BaseModel):
+    """A claim's anchor: a document id and a verbatim quote from it."""
+
+    source: str
+    quote: str
+
+
 class WorkerOutput(BaseModel):
     """What a worker produces for a single subtask."""
 
     summary: str
     key_points: list[str] = Field(default_factory=list)
     sources: list[str] = Field(default_factory=list)
+    citations: list[Citation] = Field(default_factory=list)
     confidence: float = Field(ge=0.0, le=1.0)
 
 

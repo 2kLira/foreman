@@ -14,8 +14,9 @@ from collections import defaultdict
 from typing import Any
 
 from .. import prompts
+from ..corpus import parse_context
 from ..llm import Meter, TransientLLMError
-from ..models import Coverage, LLMReview, Plan, Subtask, WorkerOutput, WorkerResult
+from ..models import Citation, Coverage, LLMReview, Plan, Subtask, WorkerOutput, WorkerResult
 
 
 class ProcessCrash(BaseException):  # noqa: N818
@@ -44,15 +45,24 @@ OFF_TOPIC = WorkerOutput(
     ),
     key_points=["Bean to cup beats pods on waste", "Descale monthly"],
     sources=["internal survey 2025"],
+    # a real quote from a real document, attached to the wrong argument: grounding passes, relevance must not
+    citations=[
+        Citation(source="team-interviews", quote="Engineers asked for preview environments for every pull request.")
+    ],
     confidence=0.9,
 )
+RATE_LIMIT_RETRY_AFTER = 0.15  # seconds the fake provider asks callers to wait
+FABRICATED_QUOTE = "Fly.io is 90 percent cheaper than Heroku in every scenario we tested."
 SLOPPY = WorkerOutput(summary="TODO: finish this", key_points=[], sources=[], confidence=0.3)
 
 
 def is_bad(output: WorkerOutput | None) -> bool:
     """True if this is one of the injected bad answers. Used by the benchmark
     to detect bad content that leaked into a final answer."""
-    return output is not None and output.summary in (OFF_TOPIC.summary, SLOPPY.summary)
+    if output is None:
+        return False
+    fabricated = any(c.quote == FABRICATED_QUOTE for c in output.citations)
+    return fabricated or output.summary in (OFF_TOPIC.summary, SLOPPY.summary)
 
 
 # Simulated latency in seconds at latency_scale=1.0
@@ -72,9 +82,12 @@ class ScriptedLLM:
 
     ok         a solid answer
     timeout    raise TransientLLMError (exercises the worker retry loop)
+    rate_limited  a 429 with a Retry-After hint the backoff must respect
     sloppy     an answer that breaks the judge's hard rules
     off_topic  passes the rules but is about something else; only the judge's
                relevance check can catch it
+    hallucinate  a good looking answer with one fabricated citation; only the
+               grounding check can catch it
     crash      kill the process mid call (exercises checkpoint resume)
 
     `coverage_gaps` is a queue: each coverage check pops the next list, so
@@ -98,6 +111,8 @@ class ScriptedLLM:
         self._gaps = list(coverage_gaps or [])
         self._calls: dict[str, int] = defaultdict(int)
         self._lock = threading.Lock()  # workers run on a thread pool
+        self._active = 0
+        self.max_active = 0  # peak simultaneous worker calls, for concurrency tests
         self.latency_scale = latency_scale
         self.meter = meter or Meter()
 
@@ -134,16 +149,29 @@ class ScriptedLLM:
             return out
 
     # Worker
-    def work(self, task: str, subtask: Subtask, feedback: str | None) -> WorkerOutput:
+    def work(self, task: str, subtask: Subtask, feedback: str | None, context: str | None = None) -> WorkerOutput:
         with self._lock:
             n = self._calls[subtask.id]
             self._calls[subtask.id] += 1
         mode = self._mode(subtask.id, n)
+        with self._lock:
+            self._active += 1
+            self.max_active = max(self.max_active, self._active)
+        try:
+            return self._work(task, subtask, feedback, context, mode, n)
+        finally:
+            with self._lock:
+                self._active -= 1
 
+    def _work(
+        self, task: str, subtask: Subtask, feedback: str | None, context: str | None, mode: str, n: int
+    ) -> WorkerOutput:
         with self.meter.measure("worker") as m:
             if mode == "crash":
                 time.sleep(max(0.05, worker_latency(subtask.id) * self.latency_scale))
                 raise ProcessCrash(f"process killed while {subtask.id} was running")
+            if mode == "rate_limited":
+                raise TransientLLMError("429 rate limited", retry_after=RATE_LIMIT_RETRY_AFTER)
             if mode == "timeout":
                 self._sleep(LATENCY["timeout"])
                 raise TransientLLMError(f"upstream timeout (call #{n + 1})")
@@ -152,20 +180,38 @@ class ScriptedLLM:
                 out = SLOPPY
             elif mode == "off_topic":
                 out = OFF_TOPIC
+            elif mode == "hallucinate":
+                out = self._good_answer(task, subtask, feedback, context, fabricate=True)
             else:
-                out = self._good_answer(task, subtask, feedback)
+                out = self._good_answer(task, subtask, feedback, context)
             prompt = prompts.WORKER.format(
                 task=task,
                 title=subtask.title,
                 instructions=subtask.instructions,
+                context=prompts.worker_context(context),
                 feedback=prompts.worker_feedback(feedback),
             )
             m.tokens(est_tokens(prompt), est_tokens(out.model_dump_json()))
             return out
 
     @staticmethod
-    def _good_answer(task: str, subtask: Subtask, feedback: str | None) -> WorkerOutput:
+    def _good_answer(
+        task: str, subtask: Subtask, feedback: str | None, context: str | None = None, fabricate: bool = False
+    ) -> WorkerOutput:
         topic = subtask.title.lower()
+        citations: list[Citation] = []
+        docs = parse_context(context or "")
+        if docs:
+            # cite the retrieved sentence that best matches the subtask, verbatim
+            want = keywords(subtask.title + " " + subtask.instructions)
+            doc, lines = next(iter(docs.items()))
+            best = max(lines, key=lambda ln: len(want & keywords(ln)))
+            citations.append(Citation(source=doc, quote=best))
+            if fabricate:
+                # plausible, on topic, cites a real document, and the sentence is not in it
+                citations.append(Citation(source=doc, quote=FABRICATED_QUOTE))
+        elif fabricate:
+            citations.append(Citation(source="aws-migration-whitepaper-2027", quote=FABRICATED_QUOTE))
         fix_note = " Revised after review: addressed the reviewer's notes." if feedback else ""
         return WorkerOutput(
             summary=(
@@ -179,6 +225,7 @@ class ScriptedLLM:
                 "Numbers should be revalidated with live quotes before signing",
             ],
             sources=[f"vendor docs ({topic})", "public pricing pages", "team interview notes"],
+            citations=citations,
             confidence=0.82,
         )
 
@@ -267,7 +314,7 @@ class RandomFaultLLM(ScriptedLLM):
     sloppy answers and off topic answers. Seeded per (subtask, call) so a run
     is reproducible no matter how threads interleave."""
 
-    MIX = (("timeout", 0.5), ("sloppy", 0.3), ("off_topic", 0.2))
+    MIX = (("timeout", 0.4), ("sloppy", 0.2), ("off_topic", 0.2), ("hallucinate", 0.2))
 
     def __init__(self, initial_plan: list[Subtask], p: float, seed: int = 0, **kw: Any) -> None:
         super().__init__(initial_plan, **kw)

@@ -44,6 +44,10 @@ COMMENTARY = {
     "off_topic": "This answer is long, confident and cites a source, so every hard rule passes. It is caught by "
     "the second judge layer (`[llm]` in the trace) because it does not address the subtask. Rules are cheap, "
     "but they cannot read.",
+    "hallucinated_citation": "The dangerous failure: the answer is on topic, confident, and cites a document that "
+    "really exists, so every model based layer is satisfied. The grounding layer compares the quote with the "
+    "document text and finds it is not there. The worker gets the exact quote that failed as feedback and "
+    "comes back with verbatim citations. No reviewer call is spent on the fabricated version.",
     "replan": "Nothing is wrong with any single answer; the plan itself has a hole. The judge sends control back "
     "to the planner with the missing aspect, the planner appends `s4`, and only `s4` is dispatched.",
     "degraded": "The failure never clears. Each round s2 burns its three attempts, and after `max_rounds` the "

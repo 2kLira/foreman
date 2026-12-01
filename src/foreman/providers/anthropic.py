@@ -38,7 +38,7 @@ class AnthropicLLM:
                 res = self._chat.with_structured_output(schema, method="json_schema", include_raw=True).invoke(prompt)
             except Exception as e:  # pragma: no cover - network dependent
                 if _is_transient(e):
-                    raise TransientLLMError(str(e)) from e
+                    raise TransientLLMError(str(e), retry_after=_retry_after(e)) from e
                 raise
             usage = getattr(res["raw"], "usage_metadata", None) or {}
             m.tokens(usage.get("input_tokens", 0), usage.get("output_tokens", 0))
@@ -53,7 +53,7 @@ class AnthropicLLM:
             "planner", Plan, prompts.PLANNER.format(task=task, extra=prompts.replan_extra(existing, missing))
         )
 
-    def work(self, task: str, subtask: Subtask, feedback: str | None) -> WorkerOutput:
+    def work(self, task: str, subtask: Subtask, feedback: str | None, context: str | None = None) -> WorkerOutput:
         return self._structured(
             "worker",
             WorkerOutput,
@@ -61,6 +61,7 @@ class AnthropicLLM:
                 task=task,
                 title=subtask.title,
                 instructions=subtask.instructions,
+                context=prompts.worker_context(context),
                 feedback=prompts.worker_feedback(feedback),
             ),
         )
@@ -101,12 +102,22 @@ class AnthropicLLM:
                 msg = self._chat.invoke(prompts.SYNTH.format(task=task, results=body, gaps=", ".join(gaps) or "none"))
             except Exception as e:
                 if _is_transient(e):
-                    raise TransientLLMError(str(e)) from e
+                    raise TransientLLMError(str(e), retry_after=_retry_after(e)) from e
                 raise
             usage = msg.usage_metadata or {}
             m.tokens(usage.get("input_tokens", 0), usage.get("output_tokens", 0))
         content = msg.content
         return content if isinstance(content, str) else str(content)
+
+
+def _retry_after(e: Exception) -> float | None:  # pragma: no cover - network dependent
+    """Read the provider's Retry-After hint from a 429 or 529, if it sent one."""
+    headers = getattr(getattr(e, "response", None), "headers", None) or {}
+    raw = headers.get("retry-after")
+    try:
+        return float(raw) if raw is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _is_transient(e: Exception) -> bool:  # pragma: no cover

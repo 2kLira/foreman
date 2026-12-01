@@ -60,12 +60,16 @@ and synthesis all produce one. The timelines in the docs are drawn straight from
 and only append. Duplicate ids from the model are renumbered and the plan is capped at `max_subtasks`.
 After a replan, pending work is the rejected subtasks plus the new ones, so both run in the same round.
 
-**worker.** Calls `llm.work`. `TransientLLMError` is retried in place with exponential backoff up to
-`worker_max_attempts`. Any other exception (schema errors, bad JSON) becomes a `failed` result without a
+**worker.** Retrieves the `retrieval_k` most relevant corpus documents (TF-IDF over title and instructions)
+and calls `llm.work` with them as context, under the shared concurrency semaphore. `TransientLLMError` is retried in place with exponential backoff up to
+`worker_max_attempts`; a provider's `retry_after` hint wins when it is longer. The wait is `stop.wait(delay)`,
+so a cancel wakes it immediately. Any other exception (schema errors, bad JSON) becomes a `failed` result without a
 blind retry; the judge decides what happens next.
 
-**judge.** For every subtask not yet accepted, in parallel: a failed worker is rejected; otherwise the rules
-run; only if they pass does the LLM score it against `pass_score`. A score inside
+**judge.** For every subtask not yet accepted, in parallel: a failed worker is rejected; otherwise
+`judging.judge_output` runs the layers. The rules run first; then, when a corpus is configured, every citation
+is verified (the source must exist and the normalised quote must appear in it); only then does the LLM score
+it against `pass_score`. A score inside
 `[pass_score, pass_score + audit_margin)` triggers `llm.audit`, a stricter reviewer that checks the answer
 against the subtask's instructions, and the lower of the two scores wins. Then, if rounds remain, a coverage
 check looks for missing aspects. The verdict is the first that applies: all accepted and nothing missing →
@@ -107,7 +111,10 @@ The crash is simulated with an exception deriving from `BaseException`. Applicat
 | incomplete plan | judge coverage check → planner | append only replan |
 | coordinator transient error | LangGraph `RetryPolicy` | retries, then the run fails loudly |
 | process dies | checkpointer | `Execution.resume()`, finished work restored |
+| fabricated or misattributed citation | judge, grounding layer | quote checked against the source text |
 | narrow pass by a lenient reviewer | judge, audit layer | stricter second review against the instructions |
+| provider rate limit | worker | `retry_after` overrides backoff; `max_concurrency` caps fan out |
+| caller cancels | worker and judge | cooperative stop, `stop_reason: cancelled` |
 | budget spent | judge | `give_up` with `stop_reason`, no new round |
 | nothing converges | judge → human or synthesizer | `escalate` to a person, or `give_up` with named gaps |
 
@@ -134,6 +141,19 @@ provider owns a thread safe `Meter` that records calls, failures, input and outp
 role. The live provider reads real usage from the API response (`include_raw=True` on structured output);
 the offline provider estimates it from the actual prompt templates.
 
+## Judge as a classifier
+
+`judging.judge_output` is a pure function of the provider, the config, the subtask and the answer, so the
+calibration harness evaluates exactly the code the graph runs. `foreman calibrate` scores a labelled set
+with both reviewers, then replays the decision at every threshold and audit policy and reports false accepts
+and false rejects per failure family.
+
+## Telemetry
+
+Trace events are spans already: a node, a kind, a subtask, a start and a duration. `telemetry.OTelSink` is an
+`on_event` callback that turns each into an OpenTelemetry span under a root run span with the original
+timestamps, marks failures with an error status, and puts the verdict and gaps on the root.
+
 ## HTTP service
 
 `foreman.server` wraps `Execution` in FastAPI. Each run gets its own provider (so its own meter and budget),
@@ -141,7 +161,8 @@ its own thread id in the checkpointer, and a background thread. Events are pushe
 guarded by a `threading.Condition`; the SSE endpoint replays from `?after=n` and then waits on the condition
 for new events, sending keepalives while idle and a final `status` event when the run finishes or pauses.
 A paused run is answered with `POST /runs/{id}/decision`, which resumes it on a new thread. A decision for
-a run that is not paused is a 409, not a silent no-op.
+a run that is not paused is a 409, not a silent no-op. `POST /runs/{id}/cancel` sets the run's stop event; a
+paused run is resolved as a partial answer.
 
 ## Testing strategy
 
