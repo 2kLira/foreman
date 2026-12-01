@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "foreman"
+version = "0.1.0"
+description = "Planner, parallel workers with retry, and an LLM judge, orchestrated with LangGraph."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Guillermo Lira Sánchez" }]
+dependencies = [
+  "langgraph>=0.6",
+  "pydantic>=2.7",
+  "rich>=13",
+]
+
+[project.optional-dependencies]
+anthropic = ["langchain-anthropic>=0.3"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+foreman = "foreman.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/foreman"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "BLE"]
