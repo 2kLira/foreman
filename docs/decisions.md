@@ -47,3 +47,32 @@ Short records of choices that shaped the code, including what I considered and d
 **Decision.** The default path (`foreman demo`, tests, CI) never touches a network.
 
 **Why.** Anyone reviewing the repo can run every scenario in seconds without a key, CI is free and deterministic, and failures are injected on purpose instead of hoped for.
+
+## 8. Durability through the checkpointer, not custom persistence
+
+**Decision.** Every run goes through a LangGraph checkpointer, in memory by default and SQLite with a path.
+
+**Why.** LangGraph already persists each superstep and keeps the writes of tasks that finished inside a
+superstep that later failed. Reusing that gives crash resume and human pauses with no bespoke storage. The
+only work was allowlisting the checkpointed Pydantic types for the serializer, which newer LangGraph versions
+require.
+
+**How it is tested.** The crash is a `BaseException` raised mid call, so no `except Exception` in the
+pipeline can hide it, and a test resumes from a second checkpointer instance on the same SQLite file.
+
+## 9. The human gets their own node
+
+**Decision.** `interrupt()` lives in a dedicated `human_review` node, not inside the judge.
+
+**Why.** On resume LangGraph re-executes the interrupted node from its first line. Inside the judge that
+would repeat every LLM review. A separate node with no side effects makes re-execution free. Escalation is
+opt in (`human_review=True`) because a batch job has nobody to ask.
+
+## 10. A benchmark that shows the judge failing
+
+**Decision.** The offline judge stays a simple keyword check, and the benchmark reports the silent failures
+it lets through instead of tuning them away.
+
+**Why.** A chart where the judge is perfect proves nothing. Showing where a lexical check gets fooled (an off
+topic answer that mentions "cost" passes for "Cost comparison") is the honest argument for a model based
+judge, and it tells anyone plugging in a real judge which metric to watch.

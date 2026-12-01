@@ -10,8 +10,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .graph import PipelineConfig
-from .llm import ScriptedLLM
-from .models import Subtask
+from .llm import Usage
+from .models import HumanDecision, Subtask
+from .providers.scripted import ProcessCrash, ScriptedLLM
+from .runner import Execution, OnEvent
+from .state import Event, PipelineState
 
 TASK = "Should a 12 person startup move its backend from Heroku to AWS, Fly.io or Render this quarter?"
 
@@ -43,9 +46,49 @@ class Scenario:
     behaviors: dict[str, list[str]] = field(default_factory=dict)
     coverage_gaps: list[list[str]] = field(default_factory=list)
     config: PipelineConfig = field(default_factory=PipelineConfig)
+    decisions: list[HumanDecision] = field(default_factory=list)
 
-    def llm(self) -> ScriptedLLM:
-        return ScriptedLLM(PLAN, self.behaviors, self.coverage_gaps)
+    def llm(self, latency_scale: float = 0.0) -> ScriptedLLM:
+        return ScriptedLLM(PLAN, self.behaviors, self.coverage_gaps, latency_scale=latency_scale)
+
+
+@dataclass
+class Played:
+    state: PipelineState
+    llm: ScriptedLLM
+    crashed: bool = False
+    asked: list[dict] = field(default_factory=list)
+
+    @property
+    def usage(self) -> dict[str, Usage]:
+        return self.llm.meter.by_role()
+
+
+def play(sc: Scenario, on_event: OnEvent | None = None, latency_scale: float = 0.0) -> Played:
+    """Run a scenario end to end, including crash recovery and scripted human answers."""
+    llm = sc.llm(latency_scale)
+    cfg = sc.config
+    if latency_scale:  # make backoff visible next to simulated latency
+        cfg = PipelineConfig(**{**cfg.__dict__, "backoff_base": 0.1 * latency_scale})
+    answers = iter(sc.decisions)
+    asked: list[dict] = []
+
+    def decide(payload: dict) -> HumanDecision:
+        asked.append(payload)
+        return next(answers, HumanDecision(action="accept_partial", note="no more retries"))
+
+    ex = Execution(llm, cfg)
+    try:
+        return Played(ex.start(TASK, on_event, decide), llm, asked=asked)
+    except ProcessCrash as e:
+        if on_event:
+            on_event(Event.now("pipeline", "crash", detail=str(e)))
+        # A new process would build a new graph against the same durable checkpointer.
+        revived = Execution(llm, cfg, checkpointer=ex.checkpointer, thread_id=ex.thread_id)
+        if on_event:
+            on_event(Event.now("pipeline", "resume", detail=f"thread {ex.thread_id} from last checkpoint"))
+        state = revived.resume(on_event, decide)
+        return Played(state, llm, crashed=True, asked=asked)
 
 
 SCENARIOS: dict[str, Scenario] = {
@@ -97,6 +140,26 @@ SCENARIOS: dict[str, Scenario] = {
             "ships the parts it trusts and states exactly what is missing instead of inventing it.",
             expect="3 rounds x 3 attempts on s2, verdict give_up, partial answer naming the gap.",
             behaviors={"s2": ["timeout"]},
+        ),
+        Scenario(
+            name="crash_resume",
+            title="The process dies mid round",
+            story="s1 and s2 finish, then the process is killed while s3 is still running. A new process "
+            "resumes the same thread from the checkpointer. LangGraph kept the finished siblings' writes, "
+            "so only s3 runs again.",
+            expect="1 crash, s1 and s2 called once in total, s3 called twice, verdict accept.",
+            behaviors={"s3": ["crash", "ok"]},
+        ),
+        Scenario(
+            name="human_review",
+            title="A human decides instead of giving up",
+            story="Same outage as `degraded`, but with human_review on. When the automatic rounds run out "
+            "the graph pauses on an interrupt and asks. The reviewer knows the provider just recovered "
+            "and grants one more round, with a note that is passed to the worker.",
+            expect="Pauses after round 3, human answers retry, round 4 succeeds, verdict accept.",
+            behaviors={"s2": ["timeout"] * 9 + ["ok"]},
+            config=PipelineConfig(human_review=True),
+            decisions=[HumanDecision(action="retry", note="Provider status page says the outage is resolved.")],
         ),
         Scenario(
             name="chaos",

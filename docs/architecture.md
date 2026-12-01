@@ -9,13 +9,20 @@ flowchart TD
     worker --> judge
     judge -. "revise: Send per rejected subtask" .-> worker
     judge -. replan .-> planner
+    judge -. escalate .-> human_review
+    human_review -. "retry: Send per rejected subtask" .-> worker
+    human_review -. accept_partial .-> synthesizer
     judge -. "accept / give_up" .-> synthesizer
     synthesizer --> E([__end__])
 ```
 
-This is the shape LangGraph itself reports. You can print it with `foreman graph`, and `tests/test_rules_and_graph.py::test_graph_has_expected_topology` fails if an edge disappears.
+This is the shape LangGraph itself reports (`foreman graph` prints it), and
+`test_graph_has_expected_topology` fails if an edge disappears.
 
-There is a single `worker` node. Parallelism comes from the planner's conditional edge returning a list of `Send("worker", payload)` objects, one per subtask. LangGraph schedules all of them in the same superstep and runs them concurrently. Because `worker → judge` is a normal edge, the judge is triggered once, in the next superstep, after every worker in the batch has finished. That is the fan in.
+There is a single `worker` node. Parallelism comes from conditional edges that return a list of
+`Send("worker", payload)`, one per subtask. LangGraph schedules them in the same superstep and runs them
+concurrently. Because `worker → judge` is a plain edge, the judge runs once, in the next superstep, after
+every worker in the batch has finished. That is the fan in.
 
 ## State
 
@@ -29,54 +36,80 @@ class PipelineState(TypedDict, total=False):
     results: Annotated[dict[str, WorkerResult], merge_dicts]
     reviews: dict[str, Review]
     round: int
-    verdict: Literal["accept", "revise", "replan", "give_up"]
+    verdict: Literal["accept", "revise", "replan", "escalate", "give_up"]
     final: str
     gaps: list[str]
+    extra_rounds: int                                       # granted by a human
     trace: Annotated[list[Event], operator.add]
 ```
 
-Only two keys have reducers, and they are exactly the two that workers write to. `results` uses `merge_dicts`, so three workers finishing in the same superstep each add their own key instead of overwriting the others; when a subtask is redone, the new result replaces the old one under the same key. `trace` uses list concatenation so every node can append events. Every other key is written by a single node per step, so last write wins is correct and a reducer would only hide bugs.
+Only two keys have reducers, the two that parallel workers write to. `results` merges by key, so three
+workers finishing in one superstep each add their own entry; a redone subtask replaces its old entry.
+`trace` concatenates. Every other key has a single writer per step, so last write wins is correct and a
+reducer would only hide bugs.
 
-Workers do not receive the full state. Each `Send` carries a small `WorkerInput` (task, subtask, feedback, round). That keeps workers independent of each other and makes the worker function trivial to test in isolation.
+Workers get a small `WorkerInput` through their `Send` (task, subtask, feedback, round) instead of the full
+state. They stay independent of each other and trivial to test.
+
+Trace events are spans: a wall clock start and a duration. Model calls, backoff waits, reviews, planning
+and synthesis all produce one. The timelines in the docs are drawn straight from them.
 
 ## Nodes
 
-**planner.** On the first call it asks the model for a `Plan`. On a replan it passes the existing subtasks and the missing aspects, and only appends. It defends itself against the model: ids that already exist are renumbered, and the plan is capped at `max_subtasks`. Pending work after a replan is the judge's rejected subtasks plus the new ones, so both run in the same round.
+**planner.** First call: ask for a `Plan`. On replan: pass the existing subtasks and the missing aspects,
+and only append. Duplicate ids from the model are renumbered and the plan is capped at `max_subtasks`.
+After a replan, pending work is the rejected subtasks plus the new ones, so both run in the same round.
 
-**worker.** Calls `llm.work`. A `TransientLLMError` (timeout, rate limit, 5xx) is retried in place with exponential backoff, up to `worker_max_attempts`. Any other exception, for example a schema validation error, is not retried blindly; it becomes a `failed` result and the judge decides what happens next. Every attempt is logged in the trace.
+**worker.** Calls `llm.work`. `TransientLLMError` is retried in place with exponential backoff up to
+`worker_max_attempts`. Any other exception (schema errors, bad JSON) becomes a `failed` result without a
+blind retry; the judge decides what happens next.
 
-**judge.** For each subtask not already accepted: a failed worker is rejected outright; otherwise `rules.check` runs; only if the rules pass does `llm.review` score it against `pass_score`. Then, if there are rounds left, `llm.coverage` checks the plan for missing aspects. The verdict is the first that applies of: everything accepted and nothing missing → `accept`; out of rounds → `give_up`; something missing → `replan`; otherwise `revise`.
+**judge.** For every subtask not yet accepted, in parallel: a failed worker is rejected; otherwise the rules
+run; only if they pass does the LLM score it against `pass_score`. Then, if rounds remain, a coverage check
+looks for missing aspects. The verdict is the first that applies: all accepted and nothing missing →
+`accept`; out of rounds → `escalate` (with `human_review`) or `give_up`; something missing → `replan`;
+otherwise `revise`.
 
-**synthesizer.** Builds the answer from accepted results only and lists gaps when the verdict was `give_up`.
+**human_review.** Calls `interrupt()` with the question, the gaps and the judge's reasons. The run is parked
+in the checkpointer until someone resumes it with a `HumanDecision`. `retry` grants one more round and
+appends the reviewer's note to the feedback; `accept_partial` goes to the synthesizer. LangGraph re-runs an
+interrupted node from the top on resume, which is why this is its own node with no side effects instead of
+a branch inside the judge: putting it in the judge would repeat every review call.
 
-## Routing after the judge
+**synthesizer.** Receives only results the judge accepted and writes the answer, listing gaps if any.
 
-```python
-def route_after_judge(state):
-    if state["verdict"] in ("accept", "give_up"):
-        return "synthesizer"
-    if state["verdict"] == "replan":
-        return "planner"
-    return dispatch(state)   # list[Send], only rejected ids
-```
+## Execution, checkpoints and resume
 
-Returning `Send` objects straight from the judge's router is what lets a revise round skip the planner entirely. Accepted subtasks are never sent again.
+`foreman.runner.Execution` wraps the compiled graph with a checkpointer and a thread id and streams updates
+(`stream_mode="updates"`) so callers see events as they happen. It handles interrupts by calling a `decide`
+callback, or stops and exposes `ex.interrupt` when there is none, so a web app could ask the human
+asynchronously and call `ex.answer(decision)` later.
+
+LangGraph checkpoints after every superstep and also stores the writes of tasks that finished inside a
+superstep that later failed. That is what `crash_resume` demonstrates: s1 and s2 finish, the process dies
+during s3, and `resume()` on a new `Execution` restores s1 and s2 and only calls s3 again.
+`make_checkpointer(path)` gives a SQLite saver for real restarts. Checkpointed types are allowlisted
+explicitly for LangGraph's msgpack serializer.
+
+The crash is simulated with an exception deriving from `BaseException`. Application code catches
+`Exception`, so it cannot swallow it, which is the property of a real kill that matters here.
 
 ## Error handling, by layer
 
 | failure | where it is handled | mechanism |
 |---|---|---|
 | worker timeout or rate limit | inside the worker | exponential backoff, `worker_max_attempts` |
-| worker unexpected exception | inside the worker | becomes a `failed` result, never crashes the run |
-| worker gives a bad answer | judge, rules layer | violations returned as feedback |
-| worker gives a plausible but wrong answer | judge, LLM layer | score below `pass_score`, feedback returned |
-| plan is incomplete | judge coverage check → planner | append only replan |
-| planner, judge or synthesizer transient error | LangGraph `RetryPolicy` on the node | retries, then the run fails loudly |
-| nothing converges | judge | `give_up` after `max_rounds`, partial answer with gaps |
+| worker unexpected exception | inside the worker | `failed` result, never crashes the run |
+| bad answer | judge, rules layer | violations returned as feedback |
+| plausible but wrong answer | judge, LLM layer | score below `pass_score`, feedback returned |
+| incomplete plan | judge coverage check → planner | append only replan |
+| coordinator transient error | LangGraph `RetryPolicy` | retries, then the run fails loudly |
+| process dies | checkpointer | `Execution.resume()`, finished work restored |
+| nothing converges | judge → human or synthesizer | `escalate` to a person, or `give_up` with named gaps |
 
-## Cost bounds
+## Cost bounds and metering
 
-With R = `max_rounds`, K = `max_subtasks` and A = `worker_max_attempts`, the worst case number of model calls is
+With R = `max_rounds`, K = `max_subtasks` and A = `worker_max_attempts`:
 
 ```
 worker calls      ≤ R · K · A
@@ -86,8 +119,15 @@ planner calls     ≤ R
 synthesizer       = 1
 ```
 
-With the defaults (R=3, K=6, A=3) that is at most 78 calls. In practice the `chaos` scenario, where four different things go wrong, uses 7 worker attempts. Recursion depth is also bounded: each round is at most three supersteps, so LangGraph's recursion limit (set to 50) is never the thing that stops a run.
+That is at most 78 calls with the defaults, plus one round's worth for every retry a human grants. Each
+provider owns a thread safe `Meter` that records calls, failures, input and output tokens and latency per
+role. The live provider reads real usage from the API response (`include_raw=True` on structured output);
+the offline provider estimates it from the actual prompt templates.
 
 ## Testing strategy
 
-`ScriptedLLM` replaces the model with a deterministic script per subtask (`ok`, `timeout`, `sloppy`, `off_topic`) and a queue of coverage gaps. Everything else, including concurrency, reducers, routing and retries, is the real production code path. Tests assert on the trace and on the final state, never on generated wording.
+`ScriptedLLM` replaces the model with a per subtask script (`ok`, `timeout`, `sloppy`, `off_topic`, `crash`)
+and a queue of coverage gaps; `RandomFaultLLM` draws faults from a seeded RNG per (subtask, call) so runs
+are reproducible regardless of thread interleaving. Everything else, including concurrency, reducers,
+routing, retries, checkpoints and interrupts, is the production code path. Tests assert on traces, call
+counts and final state, never on generated wording.

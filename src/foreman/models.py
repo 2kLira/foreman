@@ -68,4 +68,11 @@ class Coverage(BaseModel):
     missing_aspects: list[str] = Field(default_factory=list)
 
 
-Verdict = Literal["accept", "revise", "replan", "give_up"]
+Verdict = Literal["accept", "revise", "replan", "escalate", "give_up"]
+
+
+class HumanDecision(BaseModel):
+    """What a reviewer answers when the pipeline escalates instead of giving up."""
+
+    action: Literal["retry", "accept_partial"]
+    note: str = ""

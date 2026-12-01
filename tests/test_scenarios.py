@@ -8,13 +8,11 @@ from collections import Counter
 
 import pytest
 
-from foreman import run
-from foreman.scenarios import SCENARIOS, TASK
+from foreman.scenarios import SCENARIOS, play
 
 
 def go(name):
-    sc = SCENARIOS[name]
-    return run(TASK, sc.llm(), sc.config)
+    return play(SCENARIOS[name]).state
 
 
 def worker_runs(state):
@@ -96,6 +94,26 @@ def test_chaos_converges():
     assert len(s["plan"]) == 4
     assert worker_runs(s) == {"s1": 1, "s2": 2, "s3": 2, "s4": 1}
     assert all(r.passed for r in s["reviews"].values())
+
+
+def test_crash_resume_only_reruns_the_unfinished_worker():
+    p = play(SCENARIOS["crash_resume"])
+    assert p.crashed
+    assert p.state["verdict"] == "accept"
+    # siblings that finished before the crash were restored from the checkpoint, not called again
+    assert (p.llm.calls("s1"), p.llm.calls("s2"), p.llm.calls("s3")) == (1, 1, 2)
+    assert set(p.state["results"]) == {"s1", "s2", "s3"}
+
+
+def test_human_review_pauses_and_a_retry_recovers():
+    p = play(SCENARIOS["human_review"])
+    assert len(p.asked) == 1
+    payload = p.asked[0]
+    assert payload["round"] == 3 and payload["gaps"] == ["Migration effort"]
+    assert p.state["verdict"] == "accept"
+    assert p.state["extra_rounds"] == 1
+    assert p.state["results"]["s2"].round == 4
+    assert any(e.node == "human" and e.kind == "retry" for e in p.state["trace"])
 
 
 @pytest.mark.parametrize("name", list(SCENARIOS))

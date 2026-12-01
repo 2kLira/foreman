@@ -38,6 +38,9 @@ def test_graph_has_expected_topology():
         ("judge", "planner"),
         ("judge", "synthesizer"),
         ("synthesizer", "__end__"),
+        ("judge", "human_review"),
+        ("human_review", "worker"),
+        ("human_review", "synthesizer"),
     } <= edges
 
 
@@ -74,3 +77,93 @@ def test_unexpected_worker_exception_degrades_instead_of_crashing():
     assert s["verdict"] == "give_up"
     assert s["gaps"] == ["Operational risk"]
     assert "invalid JSON" in s["results"]["s3"].error
+
+
+def test_human_can_accept_a_partial_answer():
+    from foreman import Execution, HumanDecision
+
+    llm = ScriptedLLM(PLAN, behaviors={"s2": ["timeout"]})
+    ex = Execution(llm, PipelineConfig(human_review=True, backoff_base=0))
+    state = ex.start(TASK)  # no decide callback: the run parks on the interrupt
+    assert ex.paused and state.get("final") is None
+    assert ex.interrupt["gaps"] == ["Migration effort"]
+    calls_before = llm.calls("s2")
+
+    state = ex.answer(HumanDecision(action="accept_partial", note="ship it"))
+    assert state["verdict"] == "give_up"
+    assert "Migration effort" in state["final"]
+    assert llm.calls("s2") == calls_before  # resuming did not redo any work
+
+
+def test_checkpoints_survive_on_disk(tmp_path):
+    from foreman import Execution, ProcessCrash, make_checkpointer
+
+    db = str(tmp_path / "runs.sqlite")
+    llm = ScriptedLLM(PLAN, behaviors={"s3": ["crash", "ok"]})
+    ex = Execution(llm, PipelineConfig(backoff_base=0), checkpointer=make_checkpointer(db), thread_id="t1")
+    try:
+        ex.start(TASK)
+    except ProcessCrash:
+        pass
+    # brand new checkpointer object on the same file, as a fresh process would have
+    revived = Execution(llm, PipelineConfig(backoff_base=0), checkpointer=make_checkpointer(db), thread_id="t1")
+    state = revived.resume()
+    assert state["verdict"] == "accept"
+    assert (llm.calls("s1"), llm.calls("s3")) == (1, 2)
+
+
+def test_meter_counts_every_call_by_role():
+    llm = ScriptedLLM(PLAN, behaviors={"s2": ["timeout", "ok"]})
+    run(TASK, llm, PipelineConfig(backoff_base=0))
+    u = llm.meter.by_role()
+    assert u["planner"].calls == 1
+    assert u["worker"].calls == 4 and u["worker"].failed == 1
+    assert u["judge"].calls == 3
+    assert u["synthesizer"].calls == 1
+    assert llm.meter.total().input_tokens > 0 and llm.meter.cost() > 0
+
+
+def test_synthesizer_only_sees_accepted_work():
+    seen = {}
+
+    class Spy(ScriptedLLM):
+        def synthesize(self, task, plan, results, gaps):
+            seen.update(results)
+            return super().synthesize(task, plan, results, gaps)
+
+    run(TASK, Spy(PLAN, behaviors={"s3": ["off_topic"]}), PipelineConfig(max_rounds=1, backoff_base=0))
+    assert set(seen) == {"s1", "s2"}
+
+
+def test_spans_have_durations_and_backoff_is_recorded():
+    llm = ScriptedLLM(PLAN, behaviors={"s1": ["timeout", "ok"]})
+    s = run(TASK, llm, PipelineConfig(backoff_base=0.01))
+    backoff = [e for e in s["trace"] if e.kind == "backoff"]
+    assert len(backoff) == 1 and backoff[0].dur >= 0.01
+
+
+def test_random_faults_are_reproducible():
+    from foreman import RandomFaultLLM
+
+    a = run(TASK, RandomFaultLLM(PLAN, p=0.4, seed=7), PipelineConfig(backoff_base=0))
+    b = run(TASK, RandomFaultLLM(PLAN, p=0.4, seed=7), PipelineConfig(backoff_base=0))
+    assert a["verdict"] == b["verdict"] and a["final"] == b["final"]
+
+
+def test_benchmark_judge_eliminates_most_silent_failures():
+    from foreman.bench import CONFIGS, measure
+
+    naive = measure(CONFIGS["retry only"], 0.3, runs=40)
+    full = measure(CONFIGS["retry + judge loop (default)"], 0.3, runs=40)
+    assert full.wrong < naive.wrong / 2
+    assert full.correct > naive.correct
+
+
+def test_timeline_renders_valid_svg():
+    import xml.etree.ElementTree as ET
+
+    from foreman.timeline import collect, render
+
+    events, titles = collect("chaos", latency_scale=0.0)
+    root = ET.fromstring(render(events, titles, "chaos", "test"))
+    assert root.tag.endswith("svg")

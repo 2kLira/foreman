@@ -1,9 +1,10 @@
-"""The pipeline: planner, parallel workers, judge, synthesizer.
+"""The pipeline: planner, parallel workers, judge, optional human, synthesizer.
 
     START -> planner -> (Send x N) worker -> judge -> synthesizer -> END
-                ^                   ^            |
-                |                   +- revise ---+   only rejected subtasks rerun
-                +------------ replan ------------+   judge found a gap in the plan
+                ^                   ^          |  \\
+                |                   +- revise -+   +-> human_review (interrupt)
+                +----------- replan -----------+         | retry: one more round
+                                                         | accept_partial: synthesize
 
 Two different kinds of "retry" live here on purpose:
 
@@ -13,41 +14,84 @@ Two different kinds of "retry" live here on purpose:
 2. Quality failures are the judge's call. A rejected subtask is sent back to a
    fresh worker together with the judge's feedback, and only that subtask
    reruns. Accepted work is never redone.
+
+With a checkpointer every superstep is persisted, so a crashed run resumes
+where it died: workers that already finished are not called again.
 """
 
 from __future__ import annotations
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
-from langgraph.types import RetryPolicy, Send
+from langgraph.types import RetryPolicy, Send, interrupt
 
 from . import rules
 from .llm import LLM, TransientLLMError
-from .models import Review, Subtask, WorkerResult
+from .models import HumanDecision, Review, Subtask, WorkerResult
 from .state import Event, PipelineState, WorkerInput
 
 
 @dataclass
 class PipelineConfig:
-    max_rounds: int = 3  # judge review cycles before giving up
+    max_rounds: int = 3  # automatic judge cycles before giving up or escalating
     worker_max_attempts: int = 3  # transient retries per worker per round
     backoff_base: float = 0.05  # seconds; doubles each attempt
     pass_score: float = 0.7  # judge LLM score needed to accept
     max_subtasks: int = 6
     check_coverage: bool = True
+    judge_enabled: bool = True  # False accepts any answer that arrives (benchmark baseline)
+    human_review: bool = False  # interrupt for a human decision instead of giving up
     rule_config: rules.RuleConfig = field(default_factory=rules.RuleConfig)
 
 
-def build_graph(llm: LLM, cfg: PipelineConfig | None = None):
+# Types that live in checkpoints. LangGraph's serializer wants them allowlisted.
+_CHECKPOINT_TYPES = [
+    ("foreman.models", n) for n in ("Subtask", "WorkerOutput", "WorkerResult", "Review", "HumanDecision")
+] + [("foreman.state", "Event")]
+
+
+def serializer() -> JsonPlusSerializer:
+    return JsonPlusSerializer(allowed_msgpack_modules=_CHECKPOINT_TYPES)
+
+
+def make_checkpointer(path: str | None = None):
+    """In memory by default. With a path, a SQLite file that survives restarts
+    (needs `pip install -e '.[durable]'`)."""
+    if path is None:
+        return InMemorySaver(serde=serializer())
+    import sqlite3
+
+    from langgraph.checkpoint.sqlite import SqliteSaver
+
+    return SqliteSaver(sqlite3.connect(path, check_same_thread=False), serde=serializer())
+
+
+def initial_state(task: str) -> PipelineState:
+    return {"task": task, "trace": [Event.now("pipeline", "start", detail=task)]}
+
+
+def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
     cfg = cfg or PipelineConfig()
+    if cfg.human_review and checkpointer is None:
+        checkpointer = make_checkpointer()  # interrupts need somewhere to park the run
     coordinator_retry = RetryPolicy(
-        max_attempts=3, initial_interval=cfg.backoff_base, jitter=False, retry_on=TransientLLMError
+        max_attempts=3,
+        initial_interval=max(cfg.backoff_base, 0.001),
+        jitter=False,
+        retry_on=TransientLLMError,
     )
+
+    def budget(state: PipelineState) -> int:
+        return cfg.max_rounds + state.get("extra_rounds", 0)
 
     # Planner
     def planner(state: PipelineState) -> dict:
+        t0 = time.time()
         existing: list[Subtask] = state.get("plan", [])
         missing = state.get("missing", [])
         proposed = llm.plan(state["task"], existing, missing).subtasks
@@ -63,15 +107,14 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None):
             new.append(s)
 
         carried = state.get("pending", []) if existing else []
-        pending = carried + [s.id for s in new]
         kind = "replan" if existing else "plan"
         detail = ", ".join(f"{s.id}:{s.title}" for s in new) or "no new subtasks"
         return {
             "plan": existing + new,
-            "pending": pending,
+            "pending": carried + [s.id for s in new],
             "missing": [],
             "round": state.get("round", 1),
-            "trace": [Event.now("planner", kind, detail=detail)],
+            "trace": [Event.span("planner", kind, t0, detail=detail)],
         }
 
     def dispatch(state: PipelineState) -> list[Send]:
@@ -96,98 +139,84 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None):
                 f"round {rnd}" + (", with judge feedback" if inp["feedback"] else ""),
             )
         ]
-        last_error = ""
+        last_error, attempt = "", 0
         for attempt in range(1, cfg.worker_max_attempts + 1):
+            t0 = time.time()
             try:
                 out = llm.work(inp["task"], st, inp["feedback"])
             except TransientLLMError as e:
                 last_error = str(e)
                 if attempt < cfg.worker_max_attempts:
                     delay = cfg.backoff_base * 2 ** (attempt - 1)
-                    events.append(
-                        Event.now(
-                            "worker",
-                            "retry",
-                            st.id,
-                            f"attempt {attempt} failed ({e}); backoff {delay * 1000:.0f}ms",
-                        )
-                    )
+                    events.append(Event.span("worker", "retry", t0, st.id, f"attempt {attempt} failed ({e})"))
+                    t1 = time.time()
                     time.sleep(delay)
+                    events.append(Event.span("worker", "backoff", t1, st.id, f"before attempt {attempt + 1}"))
                     continue
-                events.append(Event.now("worker", "exhausted", st.id, f"{attempt} attempts, last error: {e}"))
+                events.append(Event.span("worker", "exhausted", t0, st.id, f"{attempt} attempts, last error: {e}"))
                 break
-            except Exception as e:  # noqa: BLE001  malformed output, schema errors: don't retry blindly, let the judge decide
+            except Exception as e:  # noqa: BLE001  malformed output etc: don't retry blindly, let the judge decide
                 last_error = f"{type(e).__name__}: {e}"
-                events.append(Event.now("worker", "error", st.id, last_error))
+                events.append(Event.span("worker", "error", t0, st.id, last_error))
                 break
             else:
                 events.append(
-                    Event.now("worker", "done", st.id, f"attempt {attempt}, confidence {out.confidence:.2f}")
+                    Event.span("worker", "done", t0, st.id, f"attempt {attempt}, confidence {out.confidence:.2f}")
                 )
-                return {
-                    "results": {
-                        st.id: WorkerResult(
-                            subtask_id=st.id, status="ok", output=out, attempts=attempt, round=rnd
-                        )
-                    },
-                    "trace": events,
-                }
-        return {
-            "results": {
-                st.id: WorkerResult(
-                    subtask_id=st.id, status="failed", error=last_error, attempts=attempt, round=rnd
-                )
-            },
-            "trace": events,
-        }
+                result = WorkerResult(subtask_id=st.id, status="ok", output=out, attempts=attempt, round=rnd)
+                return {"results": {st.id: result}, "trace": events}
+        result = WorkerResult(subtask_id=st.id, status="failed", error=last_error, attempts=attempt, round=rnd)
+        return {"results": {st.id: result}, "trace": events}
 
     # Judge
+    def review_one(task: str, s: Subtask, r: WorkerResult) -> tuple[Review, Event]:
+        t0 = time.time()
+        if r.status == "failed":
+            rev = Review(subtask_id=s.id, passed=False, score=0.0, feedback=f"Worker failed: {r.error}")
+            layer = "worker"
+        elif not cfg.judge_enabled:
+            rev = Review(subtask_id=s.id, passed=True, score=1.0, feedback="Judge disabled.")
+            layer = "off"
+        elif violations := rules.check(r.output, cfg.rule_config):
+            rev = Review(
+                subtask_id=s.id,
+                passed=False,
+                score=0.0,
+                rule_violations=violations,
+                feedback="Fix before resubmitting: " + "; ".join(violations) + ".",
+            )
+            layer = "rules"
+        else:
+            lr = llm.review(task, s, r.output)
+            rev = Review(subtask_id=s.id, passed=lr.score >= cfg.pass_score, score=lr.score, feedback=lr.feedback)
+            layer = "llm"
+        kind = "accept" if rev.passed else "reject"
+        return rev, Event.span("judge", kind, t0, s.id, f"[{layer}] score {rev.score:.2f}. {rev.feedback}")
+
     def judge(state: PipelineState) -> dict:
         plan, results, rnd = state["plan"], state["results"], state["round"]
         reviews: dict[str, Review] = dict(state.get("reviews", {}))
-        events: list[Event] = []
-
-        for s in plan:
-            if s.id in reviews and reviews[s.id].passed:
-                continue  # accepted work is final
-            r = results.get(s.id)
-            if r is None:
-                continue
-            if r.status == "failed":
-                rev = Review(subtask_id=s.id, passed=False, score=0.0, feedback=f"Worker failed: {r.error}")
-            elif violations := rules.check(r.output, cfg.rule_config):
-                rev = Review(
-                    subtask_id=s.id,
-                    passed=False,
-                    score=0.0,
-                    rule_violations=violations,
-                    feedback="Fix before resubmitting: " + "; ".join(violations) + ".",
-                )
-            else:
-                lr = llm.review(state["task"], s, r.output)
-                rev = Review(
-                    subtask_id=s.id, passed=lr.score >= cfg.pass_score, score=lr.score, feedback=lr.feedback
-                )
-            reviews[s.id] = rev
-            how = "rules" if rev.rule_violations else ("llm" if r.status == "ok" else "worker")
-            events.append(
-                Event.now(
-                    "judge",
-                    "accept" if rev.passed else "reject",
-                    s.id,
-                    f"[{how}] score {rev.score:.2f}. {rev.feedback}",
-                )
-            )
-
-        rejected = [
-            s.id for s in plan if not reviews.get(s.id, Review(subtask_id=s.id, passed=False, score=0)).passed
+        todo = [
+            (s, results[s.id])
+            for s in plan
+            if s.id in results and not (s.id in reviews and reviews[s.id].passed)  # accepted work is final
         ]
+        # reviews are independent, so they run concurrently like the workers did
+        with ThreadPoolExecutor(max_workers=max(1, len(todo))) as pool:
+            reviewed = list(pool.map(lambda sr: review_one(state["task"], *sr), todo))
+        events = [e for _, e in reviewed]
+        for rev, _ in reviewed:
+            reviews[rev.subtask_id] = rev
+
+        rejected = [s.id for s in plan if not (s.id in reviews and reviews[s.id].passed)]
         missing: list[str] = []
-        if cfg.check_coverage and rnd < cfg.max_rounds and len(plan) < cfg.max_subtasks:
+        if cfg.check_coverage and cfg.judge_enabled and rnd < budget(state) and len(plan) < cfg.max_subtasks:
+            t0 = time.time()
             missing = llm.coverage(state["task"], plan, results).missing_aspects
             if missing:
-                events.append(Event.now("judge", "gap", detail="plan misses: " + ", ".join(missing)))
+                events.append(Event.span("judge", "gap", t0, detail="plan misses: " + ", ".join(missing)))
 
+        by_id = {s.id: s.title for s in plan}
         update: dict = {
             "reviews": reviews,
             "pending": rejected,
@@ -195,15 +224,12 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None):
             "feedback": {i: reviews[i].feedback for i in rejected},
         }
         if not rejected and not missing:
-            update["verdict"] = "accept"
-            update["gaps"] = []
-        elif rnd >= cfg.max_rounds:
-            by_id = {s.id: s.title for s in plan}
-            update["verdict"] = "give_up"
+            update.update(verdict="accept", gaps=[])
+        elif rnd >= budget(state):
+            update["verdict"] = "escalate" if cfg.human_review else "give_up"
             update["gaps"] = [by_id[i] for i in rejected] + missing
         else:
-            update["verdict"] = "replan" if missing else "revise"
-            update["round"] = rnd + 1
+            update.update(verdict="replan" if missing else "revise", round=rnd + 1)
         events.append(Event.now("judge", "verdict", detail=f"{update['verdict']} after round {rnd}"))
         return {**update, "trace": events}
 
@@ -211,35 +237,72 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None):
         v = state["verdict"]
         if v in ("accept", "give_up"):
             return "synthesizer"
+        if v == "escalate":
+            return "human_review"
         if v == "replan":
             return "planner"
         return dispatch(state)  # revise: re-send only the rejected subtasks
 
+    # Human in the loop
+    def human_review(state: PipelineState) -> dict:
+        # interrupt() parks the run in the checkpointer and surfaces this payload.
+        # The node re-executes from the top on resume, so nothing before it may
+        # have side effects. It only reads state.
+        raw = interrupt(
+            {
+                "question": "Automatic rounds are exhausted. Retry once more, or ship a partial answer?",
+                "round": state["round"],
+                "gaps": state["gaps"],
+                "reasons": {i: state["feedback"][i] for i in state["pending"]},
+            }
+        )
+        decision = HumanDecision.model_validate(raw)
+        detail = decision.note or decision.action
+        if decision.action == "retry":
+            note = f" Reviewer note: {decision.note}" if decision.note else ""
+            return {
+                "verdict": "revise",
+                "round": state["round"] + 1,
+                "extra_rounds": state.get("extra_rounds", 0) + 1,
+                "feedback": {i: f + note for i, f in state["feedback"].items()},
+                "trace": [Event.now("human", "retry", detail=detail)],
+            }
+        return {"verdict": "give_up", "trace": [Event.now("human", "accept_partial", detail=detail)]}
+
+    def route_after_human(state: PipelineState):
+        return "synthesizer" if state["verdict"] == "give_up" else dispatch(state)
+
     # Synthesizer
     def synthesizer(state: PipelineState) -> dict:
+        t0 = time.time()
         gaps = state.get("gaps", [])
-        final = llm.synthesize(state["task"], state["plan"], state["results"], gaps)
+        reviews = state.get("reviews", {})
+        # only reviewed and accepted work may reach the answer
+        accepted = {i: r for i, r in state["results"].items() if i in reviews and reviews[i].passed}
+        final = llm.synthesize(state["task"], state["plan"], accepted, gaps)
         kind = "partial" if gaps else "complete"
-        return {"final": final, "trace": [Event.now("synthesizer", kind, detail=f"{len(gaps)} gap(s)")]}
+        return {"final": final, "trace": [Event.span("synthesizer", kind, t0, detail=f"{len(gaps)} gap(s)")]}
 
     g = StateGraph(PipelineState)
     g.add_node("planner", planner, retry_policy=coordinator_retry)
-    g.add_node(
-        "worker", worker
-    )  # retries handled inside, so a dead worker degrades instead of crashing the run
+    # no RetryPolicy on purpose: the worker owns its retries so a dead worker degrades instead of crashing
+    g.add_node("worker", worker)
     g.add_node("judge", judge, retry_policy=coordinator_retry)
+    g.add_node("human_review", human_review)
     g.add_node("synthesizer", synthesizer, retry_policy=coordinator_retry)
 
     g.add_edge(START, "planner")
     g.add_conditional_edges("planner", dispatch, ["worker"])
     g.add_edge("worker", "judge")  # fan in: judge runs once, after every worker in the superstep
-    g.add_conditional_edges("judge", route_after_judge, ["worker", "planner", "synthesizer"])
+    g.add_conditional_edges("judge", route_after_judge, ["worker", "planner", "human_review", "synthesizer"])
+    g.add_conditional_edges("human_review", route_after_human, ["worker", "synthesizer"])
     g.add_edge("synthesizer", END)
-    return g.compile()
+    return g.compile(checkpointer=checkpointer)
 
 
-def run(task: str, llm: LLM, cfg: PipelineConfig | None = None) -> PipelineState:
-    graph = build_graph(llm, cfg)
-    return graph.invoke(
-        {"task": task, "trace": [Event.now("pipeline", "start", detail=task)]}, {"recursion_limit": 50}
-    )
+def run(
+    task: str, llm: LLM, cfg: PipelineConfig | None = None, *, checkpointer=None, thread_id: str = "run"
+) -> PipelineState:
+    """One shot, blocking run. For streaming, resume and human review use `foreman.runner.Execution`."""
+    graph = build_graph(llm, cfg, checkpointer)
+    return graph.invoke(initial_state(task), {"recursion_limit": 100, "configurable": {"thread_id": thread_id}})

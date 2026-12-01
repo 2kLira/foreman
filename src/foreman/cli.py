@@ -1,9 +1,12 @@
 """Command line entry point.
 
-foreman demo happy_path      run one offline scenario and print its trace
-foreman demo --all           run every scenario, then a summary table
-foreman run "your task"      live run against Anthropic (needs API key)
-foreman graph                print the compiled graph as Mermaid
+foreman demo                     summary of every offline scenario
+foreman demo chaos               stream one scenario live, with usage
+foreman demo human_review -i     you answer the human review prompt
+foreman bench                    fault injection benchmark
+foreman timeline chaos -o x.svg  render a scenario timeline
+foreman run "task"               live run against Anthropic
+foreman graph                    print the compiled graph as Mermaid
 """
 
 from __future__ import annotations
@@ -16,20 +19,24 @@ from collections import Counter
 from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
+from rich.prompt import Prompt
 from rich.table import Table
 
-from .graph import PipelineConfig, build_graph, run
-from .llm import ScriptedLLM
-from .scenarios import PLAN, SCENARIOS, TASK
+from .graph import PipelineConfig, build_graph, make_checkpointer
+from .llm import Meter
+from .models import HumanDecision
+from .providers.scripted import ScriptedLLM
+from .scenarios import PLAN, SCENARIOS, TASK, play
+from .state import Event
 
 console = Console()
 
 STYLE = {
     "plan": "bold cyan",
     "replan": "bold cyan",
-    "start": "white",
     "done": "green",
     "retry": "yellow",
+    "backoff": "dim yellow",
     "exhausted": "bold red",
     "error": "bold red",
     "accept": "green",
@@ -38,114 +45,199 @@ STYLE = {
     "verdict": "bold",
     "complete": "bold green",
     "partial": "bold yellow",
+    "crash": "bold white on red",
+    "resume": "bold black on green",
+    "accept_partial": "bold yellow",
 }
 
 
-def render_trace(state) -> None:
-    # parallel workers append their events in batches; sort to get real chronology
-    trace = sorted(state["trace"], key=lambda e: e.t)
-    t0 = trace[0].t
-    table = Table(box=None, pad_edge=False, show_header=True, header_style="dim")
-    table.add_column("ms", justify="right", style="dim")
-    table.add_column("node")
-    table.add_column("event")
-    table.add_column("subtask", style="bold")
-    table.add_column("detail", overflow="fold")
-    for e in trace[1:]:
-        s = STYLE.get(e.kind, "")
-        table.add_row(
-            f"{(e.t - t0) * 1000:.0f}", e.node, f"[{s}]{e.kind}[/]", e.subtask or "", escape(e.detail)
+class LivePrinter:
+    """Prints events as the graph streams them."""
+
+    def __init__(self) -> None:
+        self.t0 = time.time()
+
+    def __call__(self, e: Event) -> None:
+        s = STYLE.get(e.kind, "default")
+        dur = f" [dim]({e.dur * 1000:.0f}ms)[/]" if e.dur >= 0.001 else ""
+        console.print(
+            f"[dim]{(e.t - self.t0) * 1000:6.0f}[/]  {e.node:<11} [{s}]{e.kind:<9}[/] "
+            f"[bold]{e.subtask or '':<3}[/] {escape(e.detail)}{dur}",
+            highlight=False,
         )
-    console.print(table)
 
 
 def stats(state) -> dict:
-    worker_calls = Counter(e.subtask for e in state["trace"] if e.node == "worker" and e.kind == "start")
-    attempts = sum(
-        1 for e in state["trace"] if e.node == "worker" and e.kind in ("done", "retry", "exhausted", "error")
-    )
+    runs = Counter(e.subtask for e in state["trace"] if e.node == "worker" and e.kind == "start")
     return {
         "verdict": state["verdict"],
         "rounds": max((r.round for r in state["results"].values()), default=0),
         "subtasks": len(state["plan"]),
-        "worker_runs": sum(worker_calls.values()),
-        "llm_attempts": attempts,
+        "worker_runs": sum(runs.values()),
         "gaps": state.get("gaps", []),
     }
 
 
-def demo(name: str, quiet: bool = False) -> dict:
-    sc = SCENARIOS[name]
-    t = time.perf_counter()
-    state = run(TASK, sc.llm(), sc.config)
-    elapsed = time.perf_counter() - t
-    st = stats(state) | {"ms": round(elapsed * 1000)}
-    if not quiet:
-        console.print(
-            Panel(
-                f"[bold]{sc.title}[/]\n{sc.story}\n\n[dim]expected:[/] {sc.expect}",
-                title=f"scenario: {name}",
-                expand=False,
+def usage_table(meter: Meter, title: str = "usage") -> Table:
+    t = Table(title=title, title_style="dim", box=None, header_style="dim")
+    for c in ("role", "calls", "failed", "in tok", "out tok", "time"):
+        t.add_column(c, justify="right" if c != "role" else "left")
+    for role, u in meter.by_role().items():
+        if u.calls:
+            t.add_row(
+                role,
+                str(u.calls),
+                str(u.failed or ""),
+                f"{u.input_tokens:,}",
+                f"{u.output_tokens:,}",
+                f"{u.seconds:.2f}s",
             )
+    tot = meter.total()
+    t.add_row(
+        "[bold]total",
+        f"[bold]{tot.calls}",
+        str(tot.failed or ""),
+        f"{tot.input_tokens:,}",
+        f"{tot.output_tokens:,}",
+        f"${meter.cost(tot):.4f}",
+    )
+    return t
+
+
+def ask_human(payload: dict) -> HumanDecision:
+    console.print(
+        Panel(
+            f"{payload['question']}\n\nround {payload['round']}, gaps: {', '.join(payload['gaps'])}\n"
+            + "\n".join(f"{k}: {escape(v)}" for k, v in payload["reasons"].items()),
+            title="human review",
+            border_style="yellow",
+            expand=False,
         )
-        render_trace(state)
-        console.print(Panel(state["final"], title=f"final answer ({st['verdict']})", expand=False))
-        console.print(
-            f"[dim]rounds {st['rounds']} | subtasks {st['subtasks']} | worker runs {st['worker_runs']}"
-            f" | model attempts {st['llm_attempts']} | {st['ms']} ms[/]\n"
+    )
+    action = Prompt.ask("decision", choices=["retry", "accept_partial"], default="retry")
+    note = Prompt.ask("note for the workers", default="")
+    return HumanDecision(action=action, note=note)
+
+
+def demo_one(name: str, latency: float, interactive: bool) -> None:
+    sc = SCENARIOS[name]
+    if interactive:
+        sc = type(sc)(**{**sc.__dict__, "decisions": []})
+    console.print(
+        Panel(
+            f"[bold]{sc.title}[/]\n{sc.story}\n\n[dim]expected:[/] {sc.expect}",
+            title=f"scenario: {name}",
+            expand=False,
         )
-    return st
+    )
+    t = time.perf_counter()
+    if interactive:
+        from .runner import Execution
+
+        llm = sc.llm(latency)
+        state = Execution(llm, sc.config).start(TASK, LivePrinter(), ask_human)
+        meter = llm.meter
+    else:
+        p = play(sc, LivePrinter(), latency_scale=latency)
+        state, meter = p.state, p.llm.meter
+    st = stats(state)
+    console.print(Panel(state["final"], title=f"final answer ({st['verdict']})", expand=False))
+    console.print(usage_table(meter, "usage (simulated tokens, placeholder prices)"))
+    console.print(
+        f"[dim]rounds {st['rounds']} | subtasks {st['subtasks']} | worker runs {st['worker_runs']} "
+        f"| wall {time.perf_counter() - t:.2f}s[/]\n"
+    )
+
+
+def demo_summary() -> None:
+    t = Table(title="all scenarios (run offline, latency off)")
+    for c in ("scenario", "verdict", "rounds", "subtasks", "worker runs", "model calls", "tokens", "notes"):
+        t.add_column(c)
+    for n, sc in SCENARIOS.items():
+        p = play(sc)
+        st, tot = stats(p.state), p.llm.meter.total()
+        notes = []
+        if p.crashed:
+            notes.append("crashed + resumed")
+        if p.asked:
+            notes.append(f"asked a human {len(p.asked)}x")
+        if st["gaps"]:
+            notes.append("gap: " + ", ".join(st["gaps"]))
+        t.add_row(
+            n,
+            st["verdict"],
+            str(st["rounds"]),
+            str(st["subtasks"]),
+            str(st["worker_runs"]),
+            str(tot.calls),
+            f"{tot.input_tokens + tot.output_tokens:,}",
+            "; ".join(notes),
+        )
+    console.print(t)
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(
-        prog="foreman", description="Planner, parallel workers and a judge on LangGraph."
-    )
+    p = argparse.ArgumentParser(prog="foreman", description="Planner, parallel workers and a judge on LangGraph.")
     sub = p.add_subparsers(dest="cmd", required=True)
-    d = sub.add_parser("demo", help="run offline scenarios (no API key)")
+
+    d = sub.add_parser("demo", help="offline scenarios (no API key)")
     d.add_argument("scenario", nargs="?", choices=list(SCENARIOS))
-    d.add_argument("--all", action="store_true")
+    d.add_argument("--all", action="store_true", help="stream every scenario")
+    d.add_argument("--fast", action="store_true", help="no simulated latency")
+    d.add_argument("-i", "--interactive", action="store_true", help="answer human reviews yourself")
+
+    b = sub.add_parser("bench", help="fault injection benchmark")
+    b.add_argument("--runs", type=int, default=200)
+    b.add_argument("--out", default=None, help="write the markdown report and SVG chart next to this path")
+
+    tl = sub.add_parser("timeline", help="render a scenario as an SVG timeline")
+    tl.add_argument("scenario", choices=list(SCENARIOS))
+    tl.add_argument("-o", "--out", required=True)
+
     r = sub.add_parser("run", help="live run with Anthropic")
-    r.add_argument("task")
+    r.add_argument("task", nargs="?")
     r.add_argument("--model", default=None)
     r.add_argument("--max-rounds", type=int, default=3)
+    r.add_argument("--human", action="store_true", help="ask before giving up")
+    r.add_argument("--db", default=None, help="SQLite checkpoint file, enables --resume across processes")
+    r.add_argument("--thread", default=None, help="thread id to start or resume")
+    r.add_argument("--resume", action="store_true")
+
     sub.add_parser("graph", help="print the graph as Mermaid")
     args = p.parse_args(argv)
 
     if args.cmd == "graph":
         print(build_graph(ScriptedLLM(PLAN)).get_graph().draw_mermaid())
-        return 0
+    elif args.cmd == "bench":
+        from .bench import main as bench_main
 
-    if args.cmd == "run":
-        from .llm import AnthropicLLM
+        bench_main(args.runs, args.out)
+    elif args.cmd == "timeline":
+        from .timeline import render_scenario
 
-        state = run(
-            args.task, AnthropicLLM(args.model), PipelineConfig(max_rounds=args.max_rounds, backoff_base=1.0)
-        )
-        render_trace(state)
+        render_scenario(args.scenario, args.out)
+        console.print(f"wrote {args.out}")
+    elif args.cmd == "run":
+        from .providers.anthropic import AnthropicLLM
+        from .runner import Execution
+
+        if not args.resume and not args.task:
+            p.error("run needs a task, or --resume with --thread and --db")
+        llm = AnthropicLLM(args.model)
+        cfg = PipelineConfig(max_rounds=args.max_rounds, backoff_base=1.0, human_review=args.human)
+        ex = Execution(llm, cfg, checkpointer=make_checkpointer(args.db), thread_id=args.thread)
+        console.print(f"[dim]thread {ex.thread_id}" + (f", checkpoints in {args.db}" if args.db else "") + "[/]")
+        printer, decide = LivePrinter(), ask_human if args.human else None
+        state = ex.resume(printer, decide) if args.resume else ex.start(args.task, printer, decide)
         console.print(Panel(state["final"], title=f"final answer ({state['verdict']})"))
-        return 0
-
-    if args.all or not args.scenario:
-        # `demo --all` prints every trace; bare `demo` prints only the summary
-        rows = [(n, demo(n, quiet=not args.all)) for n in SCENARIOS]
-        t = Table(title="all scenarios")
-        for c in ("scenario", "verdict", "rounds", "subtasks", "worker runs", "model attempts", "gaps"):
-            t.add_column(c)
-        for n, s in rows:
-            t.add_row(
-                n,
-                s["verdict"],
-                str(s["rounds"]),
-                str(s["subtasks"]),
-                str(s["worker_runs"]),
-                str(s["llm_attempts"]),
-                ", ".join(s["gaps"]) or "none",
-            )
-        console.print(t)
-        return 0
-
-    demo(args.scenario)
+        console.print(usage_table(llm.meter, f"usage ({llm.model})"))
+    elif args.scenario and not args.all:
+        demo_one(args.scenario, 0.0 if args.fast else 1.0, args.interactive)
+    elif args.all:
+        for n in SCENARIOS:
+            demo_one(n, 0.0 if args.fast else 1.0, False)
+    else:
+        demo_summary()
     return 0
 
 

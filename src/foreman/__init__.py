@@ -1,7 +1,35 @@
 """foreman: a planner, parallel workers and a judge, wired with LangGraph."""
 
-from .graph import PipelineConfig, build_graph, run
-from .llm import LLM, AnthropicLLM, ScriptedLLM, TransientLLMError
+from .graph import PipelineConfig, build_graph, make_checkpointer, run
+from .llm import LLM, Meter, TransientLLMError, Usage
+from .models import HumanDecision
+from .providers.scripted import ProcessCrash, RandomFaultLLM, ScriptedLLM
+from .runner import Execution
 
-__all__ = ["LLM", "AnthropicLLM", "PipelineConfig", "ScriptedLLM", "TransientLLMError", "build_graph", "run"]
-__version__ = "0.1.0"
+
+def __getattr__(name: str):
+    # imported lazily so the offline path never needs langchain-anthropic
+    if name == "AnthropicLLM":
+        from .providers.anthropic import AnthropicLLM
+
+        return AnthropicLLM
+    raise AttributeError(name)
+
+
+__all__ = [
+    "AnthropicLLM",
+    "Execution",
+    "HumanDecision",
+    "LLM",
+    "Meter",
+    "PipelineConfig",
+    "ProcessCrash",
+    "RandomFaultLLM",
+    "ScriptedLLM",
+    "TransientLLMError",
+    "Usage",
+    "build_graph",
+    "make_checkpointer",
+    "run",
+]
+__version__ = "0.2.0"

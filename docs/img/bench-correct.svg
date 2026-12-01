@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" width="760" height="400" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="760" height="400" fill="#ffffff"/>
+<text x="56" y="30" font-size="16" font-weight="600" fill="#1a1a1a">Correct and complete answers</text>
+<text x="56" y="50" font-size="12" fill="#6b6b6b">share of 200 seeded runs per point, higher is better</text>
+<line x1="56" x2="540" y1="352.0" y2="352.0" stroke="#ececec"/>
+<text x="48" y="356.0" font-size="11" fill="#6b6b6b" text-anchor="end">0%</text>
+<line x1="56" x2="540" y1="285.0" y2="285.0" stroke="#ececec"/>
+<text x="48" y="289.0" font-size="11" fill="#6b6b6b" text-anchor="end">25%</text>
+<line x1="56" x2="540" y1="218.0" y2="218.0" stroke="#ececec"/>
+<text x="48" y="222.0" font-size="11" fill="#6b6b6b" text-anchor="end">50%</text>
+<line x1="56" x2="540" y1="151.0" y2="151.0" stroke="#ececec"/>
+<text x="48" y="155.0" font-size="11" fill="#6b6b6b" text-anchor="end">75%</text>
+<line x1="56" x2="540" y1="84.0" y2="84.0" stroke="#ececec"/>
+<text x="48" y="88.0" font-size="11" fill="#6b6b6b" text-anchor="end">100%</text>
+<text x="56.0" y="370" font-size="11" fill="#6b6b6b" text-anchor="middle">0%</text>
+<text x="152.8" y="370" font-size="11" fill="#6b6b6b" text-anchor="middle">10%</text>
+<text x="249.6" y="370" font-size="11" fill="#6b6b6b" text-anchor="middle">20%</text>
+<text x="346.4" y="370" font-size="11" fill="#6b6b6b" text-anchor="middle">30%</text>
+<text x="443.2" y="370" font-size="11" fill="#6b6b6b" text-anchor="middle">40%</text>
+<text x="540.0" y="370" font-size="11" fill="#6b6b6b" text-anchor="middle">50%</text>
+<text x="298.0" y="392" font-size="11" fill="#6b6b6b" text-anchor="middle">probability that any single worker call misbehaves</text>
+<text x="56" y="66" font-size="12" fill="#6b6b6b">'retry only' and 'retry + judge, 1 round' coincide exactly</text>
+<path d="M56.0,84.0 L152.8,144.3 L249.6,200.6 L346.4,252.8 L443.2,299.7 L540.0,315.8" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="56.0" cy="84.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>naive: 100.0% at p=0%</title></circle>
+<circle cx="152.8" cy="144.3" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>naive: 77.5% at p=10%</title></circle>
+<circle cx="249.6" cy="200.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>naive: 56.5% at p=20%</title></circle>
+<circle cx="346.4" cy="252.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>naive: 37.0% at p=30%</title></circle>
+<circle cx="443.2" cy="299.7" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>naive: 19.5% at p=40%</title></circle>
+<circle cx="540.0" cy="315.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>naive: 13.5% at p=50%</title></circle>
+<path d="M56.0,84.0 L152.8,112.1 L249.6,151.0 L346.4,205.9 L443.2,248.8 L540.0,279.6" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<rect x="51.5" y="79.5" width="9" height="9" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>retry only: 100.0% at p=0%</title></rect>
+<rect x="148.3" y="107.6" width="9" height="9" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>retry only: 89.5% at p=10%</title></rect>
+<rect x="245.1" y="146.5" width="9" height="9" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>retry only: 75.0% at p=20%</title></rect>
+<rect x="341.9" y="201.4" width="9" height="9" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>retry only: 54.5% at p=30%</title></rect>
+<rect x="438.7" y="244.3" width="9" height="9" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>retry only: 38.5% at p=40%</title></rect>
+<rect x="535.5" y="275.1" width="9" height="9" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>retry only: 27.0% at p=50%</title></rect>
+<path d="M56.0,84.0 L152.8,112.1 L249.6,151.0 L346.4,205.9 L443.2,248.8 L540.0,279.6" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="56.0,78.0 62.0,84.0 56.0,90.0 50.0,84.0" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>retry + judge, 1 round: 100.0% at p=0%</title></polygon>
+<polygon points="152.8,106.1 158.8,112.1 152.8,118.1 146.8,112.1" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>retry + judge, 1 round: 89.5% at p=10%</title></polygon>
+<polygon points="249.6,145.0 255.6,151.0 249.6,157.0 243.6,151.0" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>retry + judge, 1 round: 75.0% at p=20%</title></polygon>
+<polygon points="346.4,199.9 352.4,205.9 346.4,211.9 340.4,205.9" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>retry + judge, 1 round: 54.5% at p=30%</title></polygon>
+<polygon points="443.2,242.8 449.2,248.8 443.2,254.8 437.2,248.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>retry + judge, 1 round: 38.5% at p=40%</title></polygon>
+<polygon points="540.0,273.6 546.0,279.6 540.0,285.6 534.0,279.6" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>retry + judge, 1 round: 27.0% at p=50%</title></polygon>
+<path d="M56.0,84.0 L152.8,90.7 L249.6,98.7 L346.4,117.5 L443.2,138.9 L540.0,159.0" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="56.0,78.0 61.5,88.5 50.5,88.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>retry + judge loop (default): 100.0% at p=0%</title></polygon>
+<polygon points="152.8,84.7 158.3,95.2 147.3,95.2" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>retry + judge loop (default): 97.5% at p=10%</title></polygon>
+<polygon points="249.6,92.7 255.1,103.2 244.1,103.2" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>retry + judge loop (default): 94.5% at p=20%</title></polygon>
+<polygon points="346.4,111.5 351.9,122.0 340.9,122.0" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>retry + judge loop (default): 87.5% at p=30%</title></polygon>
+<polygon points="443.2,132.9 448.7,143.4 437.7,143.4" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>retry + judge loop (default): 79.5% at p=40%</title></polygon>
+<polygon points="540.0,153.0 545.5,163.5 534.5,163.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>retry + judge loop (default): 72.0% at p=50%</title></polygon>
+<polygon points="566.0,153.0 571.5,163.5 560.5,163.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>retry + judge loop (default)</title></polygon>
+<text x="578" y="163.0" font-size="11.5" fill="#1a1a1a">retry + judge loop (default) <tspan fill="#6b6b6b">72%</tspan></text>
+<polygon points="566.0,273.6 572.0,279.6 566.0,285.6 560.0,279.6" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>retry + judge, 1 round</title></polygon>
+<text x="578" y="283.6" font-size="11.5" fill="#1a1a1a">retry + judge, 1 round <tspan fill="#6b6b6b">27%</tspan></text>
+<rect x="561.5" y="291.1" width="9" height="9" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>retry only</title></rect>
+<text x="578" y="299.6" font-size="11.5" fill="#1a1a1a">retry only <tspan fill="#6b6b6b">27%</tspan></text>
+<circle cx="566.0" cy="315.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>naive</title></circle>
+<text x="578" y="319.8" font-size="11.5" fill="#1a1a1a">naive <tspan fill="#6b6b6b">14%</tspan></text>
+</svg>

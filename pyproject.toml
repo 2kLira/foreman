@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "foreman"
-version = "0.1.0"
-description = "Planner, parallel workers with retry, and an LLM judge, orchestrated with LangGraph."
+version = "0.2.0"
+description = "Planner, parallel workers with retry, an LLM judge, checkpoints and human review, orchestrated with LangGraph."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -18,7 +18,8 @@ dependencies = [
 
 [project.optional-dependencies]
 anthropic = ["langchain-anthropic>=0.3"]
-dev = ["pytest>=8", "ruff>=0.6"]
+durable = ["langgraph-checkpoint-sqlite>=2"]
+dev = ["pytest>=8", "ruff>=0.6", "langgraph-checkpoint-sqlite>=2"]
 
 [project.scripts]
 foreman = "foreman.cli:main"
@@ -31,7 +32,7 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 target-version = "py310"
 
 [tool.ruff.lint]

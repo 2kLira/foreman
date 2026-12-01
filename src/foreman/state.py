@@ -25,15 +25,21 @@ def merge_dicts(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
 class Event(BaseModel):
     """One line of the execution trace. Cheap, serialisable, test friendly."""
 
-    t: float
+    t: float  # wall clock start, so traces survive a checkpoint resume
     node: str
     kind: str
     subtask: str | None = None
     detail: str = ""
+    dur: float = 0.0  # seconds; 0 for point events
 
     @classmethod
     def now(cls, node: str, kind: str, subtask: str | None = None, detail: str = "") -> Event:
-        return cls(t=time.perf_counter(), node=node, kind=kind, subtask=subtask, detail=detail)
+        return cls(t=time.time(), node=node, kind=kind, subtask=subtask, detail=detail)
+
+    @classmethod
+    def span(cls, node: str, kind: str, start: float, subtask: str | None = None, detail: str = "") -> Event:
+        """An event that covers [start, now]. Used for model calls and backoff waits."""
+        return cls(t=start, dur=time.time() - start, node=node, kind=kind, subtask=subtask, detail=detail)
 
 
 class PipelineState(TypedDict, total=False):
@@ -51,6 +57,8 @@ class PipelineState(TypedDict, total=False):
     verdict: Verdict
     final: str
     gaps: list[str]
+    # rounds granted by a human after the automatic budget ran out
+    extra_rounds: int
     trace: Annotated[list[Event], operator.add]
 
 
