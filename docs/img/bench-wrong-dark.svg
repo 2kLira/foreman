@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', 'Segoe UI', sans-serif">
+<rect width="640" height="400" fill="#0D1117"/>
+<line x1="52" x2="444" y1="266.5" y2="266.5" stroke="#21262D" stroke-width="0.75"/>
+<line x1="52" x2="444" y1="191.0" y2="191.0" stroke="#21262D" stroke-width="0.75"/>
+<line x1="52" x2="444" y1="115.5" y2="115.5" stroke="#21262D" stroke-width="0.75"/>
+<line x1="52" x2="444" y1="40.0" y2="40.0" stroke="#21262D" stroke-width="0.75"/>
+<text x="42.0" y="347.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">0%</text>
+<text x="42.0" y="271.5" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">25%</text>
+<text x="42.0" y="196.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">50%</text>
+<text x="42.0" y="120.5" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">75%</text>
+<text x="42.0" y="45.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">100%</text>
+<line x1="52" x2="444" y1="342.0" y2="342.0" stroke="#E6E6E6" stroke-width="1"/>
+<line x1="52.0" x2="52.0" y1="342.0" y2="346.0" stroke="#E6E6E6"/>
+<text x="52.0" y="364.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">0%</text>
+<line x1="130.4" x2="130.4" y1="342.0" y2="346.0" stroke="#E6E6E6"/>
+<text x="130.4" y="364.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">10%</text>
+<line x1="208.8" x2="208.8" y1="342.0" y2="346.0" stroke="#E6E6E6"/>
+<text x="208.8" y="364.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">20%</text>
+<line x1="287.2" x2="287.2" y1="342.0" y2="346.0" stroke="#E6E6E6"/>
+<text x="287.2" y="364.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">30%</text>
+<line x1="365.6" x2="365.6" y1="342.0" y2="346.0" stroke="#E6E6E6"/>
+<text x="365.6" y="364.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">40%</text>
+<line x1="444.0" x2="444.0" y1="342.0" y2="346.0" stroke="#E6E6E6"/>
+<text x="444.0" y="364.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">50%</text>
+<text x="444.0" y="392.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="end" style="letter-spacing:0.08em">FAULT RATE PER MODEL CALL</text>
+<text x="52.0" y="18.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">SILENTLY WRONG, LOWER IS BETTER</text>
+<path d="M52.0,342.0 L130.4,305.8 L208.8,263.5 L287.2,213.6 L365.6,172.9 L444.0,145.7" fill="none" stroke="#E6E6E6" stroke-width="1.5" stroke-linejoin="miter"><title>naive</title></path>
+<rect x="441.0" y="142.7" width="6" height="6" fill="#E6E6E6"/>
+<path d="M52.0,342.0 L130.4,305.8 L208.8,258.9 L287.2,197.0 L365.6,147.2 L444.0,117.0" fill="none" stroke="#E6E6E6" stroke-width="1.5" stroke-linejoin="miter" stroke-dasharray="6 3"><title>retry only</title></path>
+<rect x="441.0" y="114.0" width="6" height="6" fill="#E6E6E6"/>
+<path d="M52.0,342.0 L130.4,325.4 L208.8,295.2 L287.2,255.9 L365.6,216.7 L444.0,195.5" fill="none" stroke="#6E7681" stroke-width="1.5" stroke-linejoin="miter"><title>judge loop</title></path>
+<rect x="441.0" y="192.5" width="6" height="6" fill="#6E7681"/>
+<path d="M52.0,342.0 L130.4,328.4 L208.8,299.7 L287.2,266.5 L365.6,230.3 L444.0,212.1" fill="none" stroke="#6E7681" stroke-width="1.5" stroke-linejoin="miter" stroke-dasharray="2 3"><title>+ audit</title></path>
+<rect x="441.0" y="209.1" width="6" height="6" fill="#6E7681"/>
+<path d="M52.0,342.0 L130.4,342.0 L208.8,342.0 L287.2,342.0 L365.6,342.0 L444.0,342.0" fill="none" stroke="#F0524A" stroke-width="2.75" stroke-linejoin="miter"><title>+ audit + grounding (default)</title></path>
+<rect x="441.0" y="339.0" width="6" height="6" fill="#F0524A"/>
+<text x="458.0" y="122.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="start" style="font-variant-numeric:tabular-nums">retry only  74%</text>
+<text x="458.0" y="150.7" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="start" style="font-variant-numeric:tabular-nums">naive  65%</text>
+<text x="458.0" y="200.5" font-size="14" font-weight="400" fill="#6E7681" text-anchor="start" style="font-variant-numeric:tabular-nums">judge loop  48%</text>
+<path d="M448,212.1 L455,215.5" stroke="#484F58" stroke-width="0.75" fill="none"/>
+<text x="458.0" y="220.5" font-size="14" font-weight="400" fill="#6E7681" text-anchor="start" style="font-variant-numeric:tabular-nums">+ audit  43%</text>
+<text x="458.0" y="347.0" font-size="14" font-weight="500" fill="#F0524A" text-anchor="start" style="font-variant-numeric:tabular-nums">default  0%</text>
+</svg>

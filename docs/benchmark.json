@@ -1,0 +1,192 @@
+{
+ "naive": {
+  "0.0": {
+   "correct": 1.0,
+   "partial": 0.0,
+   "wrong": 0.0,
+   "calls": 5.0
+  },
+  "0.1": {
+   "correct": 0.775,
+   "partial": 0.105,
+   "wrong": 0.12,
+   "calls": 5.0
+  },
+  "0.2": {
+   "correct": 0.565,
+   "partial": 0.175,
+   "wrong": 0.26,
+   "calls": 5.0
+  },
+  "0.3": {
+   "correct": 0.37,
+   "partial": 0.205,
+   "wrong": 0.425,
+   "calls": 5.0
+  },
+  "0.4": {
+   "correct": 0.195,
+   "partial": 0.245,
+   "wrong": 0.56,
+   "calls": 5.0
+  },
+  "0.5": {
+   "correct": 0.135,
+   "partial": 0.215,
+   "wrong": 0.65,
+   "calls": 5.0
+  }
+ },
+ "retry only": {
+  "0.0": {
+   "correct": 1.0,
+   "partial": 0.0,
+   "wrong": 0.0,
+   "calls": 5.0
+  },
+  "0.1": {
+   "correct": 0.88,
+   "partial": 0.0,
+   "wrong": 0.12,
+   "calls": 5.125
+  },
+  "0.2": {
+   "correct": 0.725,
+   "partial": 0.0,
+   "wrong": 0.275,
+   "calls": 5.285
+  },
+  "0.3": {
+   "correct": 0.52,
+   "partial": 0.0,
+   "wrong": 0.48,
+   "calls": 5.415
+  },
+  "0.4": {
+   "correct": 0.35,
+   "partial": 0.005,
+   "wrong": 0.645,
+   "calls": 5.615
+  },
+  "0.5": {
+   "correct": 0.24,
+   "partial": 0.015,
+   "wrong": 0.745,
+   "calls": 5.735
+  }
+ },
+ "judge loop": {
+  "0.0": {
+   "correct": 1.0,
+   "partial": 0.0,
+   "wrong": 0.0,
+   "calls": 9.0
+  },
+  "0.1": {
+   "correct": 0.945,
+   "partial": 0.0,
+   "wrong": 0.055,
+   "calls": 9.345
+  },
+  "0.2": {
+   "correct": 0.845,
+   "partial": 0.0,
+   "wrong": 0.155,
+   "calls": 9.77
+  },
+  "0.3": {
+   "correct": 0.715,
+   "partial": 0.0,
+   "wrong": 0.285,
+   "calls": 10.34
+  },
+  "0.4": {
+   "correct": 0.565,
+   "partial": 0.02,
+   "wrong": 0.415,
+   "calls": 11.02
+  },
+  "0.5": {
+   "correct": 0.47,
+   "partial": 0.045,
+   "wrong": 0.485,
+   "calls": 11.61
+  }
+ },
+ "+ audit": {
+  "0.0": {
+   "correct": 1.0,
+   "partial": 0.0,
+   "wrong": 0.0,
+   "calls": 9.0
+  },
+  "0.1": {
+   "correct": 0.955,
+   "partial": 0.0,
+   "wrong": 0.045,
+   "calls": 9.38
+  },
+  "0.2": {
+   "correct": 0.86,
+   "partial": 0.0,
+   "wrong": 0.14,
+   "calls": 9.825
+  },
+  "0.3": {
+   "correct": 0.745,
+   "partial": 0.005,
+   "wrong": 0.25,
+   "calls": 10.54
+  },
+  "0.4": {
+   "correct": 0.605,
+   "partial": 0.025,
+   "wrong": 0.37,
+   "calls": 11.365
+  },
+  "0.5": {
+   "correct": 0.515,
+   "partial": 0.055,
+   "wrong": 0.43,
+   "calls": 12.035
+  }
+ },
+ "+ audit + grounding (default)": {
+  "0.0": {
+   "correct": 1.0,
+   "partial": 0.0,
+   "wrong": 0.0,
+   "calls": 9.0
+  },
+  "0.1": {
+   "correct": 1.0,
+   "partial": 0.0,
+   "wrong": 0.0,
+   "calls": 9.47
+  },
+  "0.2": {
+   "correct": 0.99,
+   "partial": 0.01,
+   "wrong": 0.0,
+   "calls": 10.095
+  },
+  "0.3": {
+   "correct": 0.965,
+   "partial": 0.035,
+   "wrong": 0.0,
+   "calls": 11.045
+  },
+  "0.4": {
+   "correct": 0.89,
+   "partial": 0.11,
+   "wrong": 0.0,
+   "calls": 12.14
+  },
+  "0.5": {
+   "correct": 0.82,
+   "partial": 0.18,
+   "wrong": 0.0,
+   "calls": 13.0
+  }
+ }
+}

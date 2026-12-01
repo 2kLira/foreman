@@ -3,17 +3,18 @@
 ## The graph
 
 ```mermaid
+%%{init: {"theme":"neutral","themeVariables":{"fontFamily":"Helvetica Neue, Helvetica, Arial, sans-serif","fontSize":"14px","lineColor":"#555555"},"flowchart":{"curve":"linear","nodeSpacing":40,"rankSpacing":48}}}%%
 flowchart TD
-    S([__start__]) --> planner
+    S[start] --> planner
     planner -. "Send per pending subtask" .-> worker
     worker --> judge
-    judge -. "revise: Send per rejected subtask" .-> worker
-    judge -. replan .-> planner
-    judge -. escalate .-> human_review
-    human_review -. "retry: Send per rejected subtask" .-> worker
-    human_review -. accept_partial .-> synthesizer
-    judge -. "accept / give_up" .-> synthesizer
-    synthesizer --> E([__end__])
+    judge -. "revise" .-> worker
+    judge -. "replan" .-> planner
+    judge -. "escalate" .-> human_review
+    human_review -. "retry" .-> worker
+    human_review -. "accept partial" .-> synthesizer
+    judge -. "accept or give up" .-> synthesizer
+    synthesizer --> E[end]
 ```
 
 This is the shape LangGraph itself reports (`foreman graph` prints it), and
@@ -177,3 +178,26 @@ Hypothesis and assert invariants: termination, the call bound, accepted work nev
 only seeing accepted work, gaps always named, budgets respected, and no bad answer shipping when judge and
 audit are on. API tests drive the service through FastAPI's test client. The package is `mypy --strict`
 clean.
+
+## Layout
+
+```text
+src/foreman/
+  graph.py                nodes, routing, budgets, cancellation, the compiled graph
+  judging.py              the layered judge as one pure function, shared with calibration
+  corpus.py               retrieval and citation verification
+  runner.py               streaming execution, crash resume, human decisions
+  state.py, models.py     typed state, reducers, trace spans, Pydantic contracts
+  rules.py                deterministic checks
+  llm.py, prompts.py      provider protocol, usage meter, prompts
+  providers/              offline (scripted, random faults) and Anthropic
+  scenarios.py            the eleven reproducible scenarios
+  bench.py, calibrate.py  fault injection benchmark, judge calibration
+  style.py                the shared visual system for every figure
+  timeline.py, diagram.py timelines and the pipeline figure
+  telemetry.py            OpenTelemetry export
+  server.py, viewer.html  HTTP API with SSE and the live viewer
+  corpus/, data/          demo documents, labelled judge answers
+tests/                    example, property, API and production tests
+docs/                     architecture, decisions, scenarios, benchmark, calibration
+```

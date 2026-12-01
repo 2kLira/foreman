@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', 'Segoe UI', sans-serif">
+<rect width="640" height="300" fill="#0D1117"/>
+<defs><marker id="arrow-dark" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="#E6E6E6"/></marker></defs>
+<rect x="28" y="112" width="100" height="40" fill="#0D1117" stroke="#E6E6E6"/>
+<text x="78.0" y="137.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="middle">Planner</text>
+<rect x="168" y="112" width="124" height="40" fill="#0D1117" stroke="#E6E6E6"/>
+<text x="230.0" y="131.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="middle">Workers</text>
+<text x="230.0" y="144.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="letter-spacing:0.08em">PARALLEL</text>
+<rect x="332" y="112" width="108" height="40" fill="#0D1117" stroke="#E6E6E6"/>
+<text x="386.0" y="131.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="middle">Judge</text>
+<text x="386.0" y="144.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="letter-spacing:0.08em">4 LAYERS</text>
+<rect x="512" y="112" width="100" height="40" fill="#0D1117" stroke="#E6E6E6"/>
+<text x="562.0" y="137.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="middle">Synthesizer</text>
+<path d="M128,132.0 H166" fill="none" stroke="#E6E6E6" stroke-width="1" marker-end="url(#arrow-dark)"/>
+<path d="M292,132.0 H330" fill="none" stroke="#E6E6E6" stroke-width="1" marker-end="url(#arrow-dark)"/>
+<path d="M440,132.0 H510" fill="none" stroke="#E6E6E6" stroke-width="1" marker-end="url(#arrow-dark)"/>
+<text x="448.0" y="124.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">ACCEPT</text>
+<path d="M370.0,112 V82 H230.0 V110" fill="none" stroke="#E6E6E6" stroke-width="1" marker-end="url(#arrow-dark)"/>
+<text x="238.0" y="76.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">REVISE, REJECTED ONLY</text>
+<path d="M402.0,112 V46 H78.0 V110" fill="none" stroke="#E6E6E6" stroke-width="1" marker-end="url(#arrow-dark)"/>
+<text x="86.0" y="40.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">REPLAN, PLAN HAS A GAP</text>
+<rect x="168" y="224" width="96" height="40" fill="#0D1117" stroke="#E6E6E6"/>
+<text x="216.0" y="249.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="middle">Corpus</text>
+<path d="M208,224 V154" fill="none" stroke="#E6E6E6" stroke-width="1" marker-end="url(#arrow-dark)"/>
+<text x="200.0" y="194.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="end" style="letter-spacing:0.08em">RETRIEVE</text>
+<rect x="328" y="224" width="116" height="40" fill="#0D1117" stroke="#E6E6E6" stroke-dasharray="4 3"/>
+<text x="386.0" y="249.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="middle">Human review</text>
+<path d="M386.0,152 V222" fill="none" stroke="#E6E6E6" stroke-width="1" marker-end="url(#arrow-dark)"/>
+<text x="394.0" y="194.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">ESCALATE</text>
+<path d="M328,244.0 H272 V154" fill="none" stroke="#E6E6E6" stroke-width="1" marker-end="url(#arrow-dark)"/>
+<text x="280.0" y="236.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">RETRY</text>
+<path d="M444,244.0 H562.0 V154" fill="none" stroke="#E6E6E6" stroke-width="1" marker-end="url(#arrow-dark)"/>
+<text x="452.0" y="236.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">PARTIAL</text>
+<text x="28.0" y="284.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start">retries on timeouts and rate limits happen inside each worker</text>
+</svg>

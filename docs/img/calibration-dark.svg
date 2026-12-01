@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 468" width="640" height="468" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', 'Segoe UI', sans-serif">
+<rect width="640" height="468" fill="#0D1117"/>
+<text x="52.0" y="28.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">FALSE ACCEPTS</text>
+<line x1="52" x2="480" y1="115.0" y2="115.0" stroke="#21262D" stroke-width="0.75"/>
+<line x1="52" x2="480" y1="40.0" y2="40.0" stroke="#21262D" stroke-width="0.75"/>
+<text x="42.0" y="195.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">0%</text>
+<text x="42.0" y="120.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">50%</text>
+<text x="42.0" y="45.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">100%</text>
+<line x1="52" x2="480" y1="190.0" y2="190.0" stroke="#E6E6E6"/>
+<path d="M52.0,124.4 H90.9 V124.4 H129.8 V124.4 H168.7 V133.8 H207.6 V133.8 H246.5 V143.1 H285.5 V152.5 H324.4 V161.9 H363.3 V161.9 H402.2 V161.9 H441.1 V161.9 H480.0 V190.0" fill="none" stroke="#E6E6E6" stroke-width="1.75"><title>always audit, false accepts</title></path>
+<path d="M52.0,124.4 H90.9 V124.4 H129.8 V124.4 H168.7 V124.4 H207.6 V124.4 H246.5 V124.4 H285.5 V124.4 H324.4 V124.4 H363.3 V124.4 H402.2 V124.4 H441.1 V161.9 H480.0 V190.0" fill="none" stroke="#E6E6E6" stroke-width="1.75" stroke-dasharray="5 3"><title>band audit, false accepts</title></path>
+<line x1="490" x2="510" y1="190.0" y2="190.0" stroke="#E6E6E6" stroke-width="1.75"/>
+<text x="516.0" y="195.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="start">always audit</text>
+<line x1="490" x2="510" y1="210.0" y2="210.0" stroke="#E6E6E6" stroke-width="1.75" stroke-dasharray="5 3"/>
+<text x="516.0" y="215.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="start">band audit</text>
+<text x="52.0" y="250.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">FALSE REJECTS</text>
+<line x1="52" x2="480" y1="337.0" y2="337.0" stroke="#21262D" stroke-width="0.75"/>
+<line x1="52" x2="480" y1="262.0" y2="262.0" stroke="#21262D" stroke-width="0.75"/>
+<text x="42.0" y="417.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">0%</text>
+<text x="42.0" y="342.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">50%</text>
+<text x="42.0" y="267.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="end" style="font-variant-numeric:tabular-nums">100%</text>
+<line x1="52" x2="480" y1="412.0" y2="412.0" stroke="#E6E6E6"/>
+<path d="M52.0,352.0 H90.9 V352.0 H129.8 V352.0 H168.7 V352.0 H207.6 V352.0 H246.5 V337.0 H285.5 V337.0 H324.4 V322.0 H363.3 V277.0 H402.2 V277.0 H441.1 V277.0 H480.0 V262.0" fill="none" stroke="#E6E6E6" stroke-width="1.75"><title>always audit, false rejects</title></path>
+<path d="M52.0,352.0 H90.9 V352.0 H129.8 V352.0 H168.7 V352.0 H207.6 V352.0 H246.5 V352.0 H285.5 V352.0 H324.4 V337.0 H363.3 V292.0 H402.2 V292.0 H441.1 V277.0 H480.0 V262.0" fill="none" stroke="#E6E6E6" stroke-width="1.75" stroke-dasharray="5 3"><title>band audit, false rejects</title></path>
+<line x1="490" x2="510" y1="262.0" y2="262.0" stroke="#E6E6E6" stroke-width="1.75"/>
+<text x="516.0" y="267.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="start">always audit</text>
+<line x1="490" x2="510" y1="282.0" y2="282.0" stroke="#E6E6E6" stroke-width="1.75" stroke-dasharray="5 3"/>
+<text x="516.0" y="287.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="start">band audit</text>
+<line x1="285.5" x2="285.5" y1="36" y2="412" stroke="#F0524A" stroke-width="1.5"/>
+<text x="291.5" y="42.0" font-size="12" font-weight="400" fill="#F0524A" text-anchor="start" style="letter-spacing:0.08em">CURRENT 0.70</text>
+<line x1="52.0" x2="52.0" y1="412" y2="416" stroke="#E6E6E6"/>
+<text x="52.0" y="434.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.40</text>
+<line x1="129.8" x2="129.8" y1="412" y2="416" stroke="#E6E6E6"/>
+<text x="129.8" y="434.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.50</text>
+<line x1="207.6" x2="207.6" y1="412" y2="416" stroke="#E6E6E6"/>
+<text x="207.6" y="434.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.60</text>
+<line x1="285.5" x2="285.5" y1="412" y2="416" stroke="#E6E6E6"/>
+<text x="285.5" y="434.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.70</text>
+<line x1="363.3" x2="363.3" y1="412" y2="416" stroke="#E6E6E6"/>
+<text x="363.3" y="434.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.80</text>
+<line x1="441.1" x2="441.1" y1="412" y2="416" stroke="#E6E6E6"/>
+<text x="441.1" y="434.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.90</text>
+<text x="480.0" y="460.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="end" style="letter-spacing:0.08em">PASS THRESHOLD</text>
+</svg>

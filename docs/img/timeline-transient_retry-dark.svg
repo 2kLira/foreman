@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 384" width="640" height="384" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', 'Segoe UI', sans-serif">
+<rect width="640" height="384" fill="#0D1117"/>
+<defs><pattern id="hatch-dark" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#0D1117"/><line x1="0" y1="0" x2="0" y2="4" stroke="#E6E6E6" stroke-width="1"/></pattern></defs>
+<rect x="28.0" y="19" width="22" height="12" fill="#E6E6E6"/>
+<text x="56.0" y="28.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">CALL</text>
+<rect x="105.6" y="19" width="22" height="12" fill="url(#hatch-dark)" stroke="#E6E6E6"/>
+<text x="133.6" y="28.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">FAILED</text>
+<line x1="200.0" x2="222.0" y1="25" y2="25" stroke="#6E7681" stroke-dasharray="1 2"/>
+<text x="228.0" y="28.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">WAIT</text>
+<rect x="277.6" y="19" width="22" height="12" fill="#6E7681"/>
+<text x="305.6" y="28.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">COORDINATOR</text>
+<rect x="414.0" y="21" width="8" height="8" fill="#E6E6E6"/>
+<text x="428.0" y="28.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">ACCEPT</text>
+<rect x="495.15" y="21.75" width="6.5" height="6.5" fill="none" stroke="#E6E6E6" stroke-width="1.5"/><line x1="494.4" y1="29" x2="502.4" y2="21" stroke="#E6E6E6" stroke-width="1.5"/>
+<text x="508.4" y="28.0" font-size="12" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">REJECT</text>
+<line x1="28.0" x2="28.0" y1="64" y2="342" stroke="#21262D" stroke-width="0.75"/>
+<line x1="28.0" x2="28.0" y1="342" y2="346" stroke="#E6E6E6"/>
+<text x="28.0" y="362.0" font-size="13" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">0s</text>
+<line x1="120.4" x2="120.4" y1="64" y2="342" stroke="#21262D" stroke-width="0.75"/>
+<line x1="120.4" x2="120.4" y1="342" y2="346" stroke="#E6E6E6"/>
+<text x="120.4" y="362.0" font-size="13" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.5s</text>
+<line x1="212.9" x2="212.9" y1="64" y2="342" stroke="#21262D" stroke-width="0.75"/>
+<line x1="212.9" x2="212.9" y1="342" y2="346" stroke="#E6E6E6"/>
+<text x="212.9" y="362.0" font-size="13" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">1s</text>
+<line x1="305.3" x2="305.3" y1="64" y2="342" stroke="#21262D" stroke-width="0.75"/>
+<line x1="305.3" x2="305.3" y1="342" y2="346" stroke="#E6E6E6"/>
+<text x="305.3" y="362.0" font-size="13" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">1.5s</text>
+<line x1="397.8" x2="397.8" y1="64" y2="342" stroke="#21262D" stroke-width="0.75"/>
+<line x1="397.8" x2="397.8" y1="342" y2="346" stroke="#E6E6E6"/>
+<text x="397.8" y="362.0" font-size="13" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">2s</text>
+<line x1="490.2" x2="490.2" y1="64" y2="342" stroke="#21262D" stroke-width="0.75"/>
+<line x1="490.2" x2="490.2" y1="342" y2="346" stroke="#E6E6E6"/>
+<text x="490.2" y="362.0" font-size="13" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">2.5s</text>
+<line x1="582.7" x2="582.7" y1="64" y2="342" stroke="#21262D" stroke-width="0.75"/>
+<line x1="582.7" x2="582.7" y1="342" y2="346" stroke="#E6E6E6"/>
+<text x="582.7" y="362.0" font-size="13" font-weight="400" fill="#9A9A9A" text-anchor="middle" style="font-variant-numeric:tabular-nums">3s</text>
+<line x1="28" x2="612" y1="342" y2="342" stroke="#E6E6E6"/>
+<text x="28.0" y="79.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="start">planner</text>
+<text x="28.0" y="125.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="start" style="font-variant-numeric:tabular-nums">s1</text>
+<text x="54.0" y="125.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="start">Cost comparison</text>
+<text x="28.0" y="171.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="start" style="font-variant-numeric:tabular-nums">s2</text>
+<text x="54.0" y="171.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="start">Migration effort</text>
+<text x="28.0" y="217.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="start" style="font-variant-numeric:tabular-nums">s3</text>
+<text x="54.0" y="217.0" font-size="14" font-weight="400" fill="#E6E6E6" text-anchor="start">Operational risk</text>
+<text x="28.0" y="263.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="start">judge</text>
+<text x="28.0" y="309.0" font-size="14" font-weight="400" fill="#9A9A9A" text-anchor="start">synthesizer</text>
+<rect x="28.4" y="86" width="62.8" height="12" fill="#6E7681"><title>planner plan : s1:Cost comparison, s2:Migration effort, s3:Operational risk (350 ms)</title></rect>
+<text x="34.4" y="96.0" font-size="11" font-weight="400" fill="#0D1117" text-anchor="start" style="letter-spacing:0.08em">PLAN</text>
+<rect x="93.5" y="132" width="105.3" height="12" fill="#E6E6E6"><title>worker done s1: attempt 1, confidence 0.82 (580 ms)</title></rect>
+<rect x="94.8" y="224" width="153.4" height="12" fill="#E6E6E6"><title>worker done s3: attempt 1, confidence 0.82 (840 ms)</title></rect>
+<rect x="94.8" y="178" width="90.5" height="12" fill="url(#hatch-dark)" stroke="#E6E6E6" stroke-width="1"><title>worker retry s2: attempt 1 failed (upstream timeout (call #1)) (500 ms)</title></rect>
+<line x1="187.3" x2="205.9" y1="184.0" y2="184.0" stroke="#6E7681" stroke-width="1" stroke-dasharray="1 2"><title>worker backoff s2: before attempt 2 (100 ms)</title></line>
+<rect x="205.9" y="178" width="90.5" height="12" fill="url(#hatch-dark)" stroke="#E6E6E6" stroke-width="1"><title>worker retry s2: attempt 2 failed (upstream timeout (call #2)) (500 ms)</title></rect>
+<line x1="298.4" x2="335.4" y1="184.0" y2="184.0" stroke="#6E7681" stroke-width="1" stroke-dasharray="1 2"><title>worker backoff s2: before attempt 3 (200 ms)</title></line>
+<rect x="335.4" y="178" width="129.4" height="12" fill="#E6E6E6"><title>worker done s2: attempt 3, confidence 0.82 (710 ms)</title></rect>
+<rect x="500.6" y="134" width="8" height="8" fill="#E6E6E6"><title>judge accept s1: [llm] score 0.95. On topic and specific. (181 ms)</title></rect>
+<text x="513.6" y="142.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">LLM</text>
+<rect x="500.7" y="180" width="8" height="8" fill="#E6E6E6"><title>judge accept s2: [llm] score 0.95. On topic and specific. (181 ms)</title></rect>
+<text x="513.7" y="188.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">LLM</text>
+<rect x="500.7" y="226" width="8" height="8" fill="#E6E6E6"><title>judge accept s3: [llm] score 0.95. On topic and specific. (181 ms)</title></rect>
+<text x="513.7" y="234.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="start" style="letter-spacing:0.08em">LLM</text>
+<rect x="538.0" y="316" width="72.0" height="12" fill="#6E7681"><title>synthesizer complete : 0 gap(s) (400 ms)</title></rect>
+<text x="532.0" y="326.0" font-size="11" font-weight="400" fill="#9A9A9A" text-anchor="end" style="letter-spacing:0.08em">COMPLETE</text>
+<line x1="537.8" x2="537.8" y1="268" y2="284" stroke="#E6E6E6" stroke-width="1.5"><title>judge verdict : accept after round 1 (0 ms)</title></line>
+<text x="542.8" y="280.0" font-size="11" font-weight="400" fill="#E6E6E6" text-anchor="start" style="letter-spacing:0.08em">ACCEPT</text>
+</svg>

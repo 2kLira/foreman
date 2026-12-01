@@ -6,8 +6,8 @@ timeouts, 20% are sloppy answers that break the rules, 20% are confident answers
 20% are good looking answers backed by a fabricated quote from a real document. Runs are seeded, so the
 numbers are reproducible. Workers research against the bundled corpus in every configuration.
 
-Each run ends in exactly one of three outcomes. **Correct**: every subtask accepted and no bad answer in the
-output. **Partial**: the pipeline gave up and said which parts are missing. **Wrong**: a bad answer made it into
+Each run ends in exactly one of three outcomes. Correct: every subtask accepted and no bad answer in the
+output. Partial: the pipeline gave up and said which parts are missing. Wrong: a bad answer made it into
 the final output without anyone noticing, which is the outcome that actually hurts in production.
 
 | configuration | worker attempts | judge | rounds |
@@ -18,9 +18,17 @@ the final output without anyone noticing, which is the outcome that actually hur
 | + audit | 3 | rules + reviewer + audit for narrow passes | 3 |
 | + audit + grounding (default) | 3 | rules + citation check + reviewer + audit | 3 |
 
-![correct rate](img/bench-correct.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="img/bench-wrong-dark.svg">
+  <img src="img/bench-wrong-light.svg" width="100%" alt="Silently wrong answers by fault rate and configuration">
+</picture>
+<p><sub>Fig. 1&nbsp;&nbsp;Silently wrong answers by fault rate. Each point is 200 seeded runs; red is the default configuration.</sub></p>
 
-![wrong rate](img/bench-wrong.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="img/bench-correct-dark.svg">
+  <img src="img/bench-correct-light.svg" width="100%" alt="Correct and complete answers by fault rate and configuration">
+</picture>
+<p><sub>Fig. 2&nbsp;&nbsp;Correct and complete answers by fault rate.</sub></p>
 
 ## Correct and complete
 
@@ -79,5 +87,6 @@ These numbers hold for the failure families the benchmark injects. [docs/calibra
 measures the same judge against answers written by hand, including kinds no offline check can catch, and is
 the honest counterweight to this page.
 
-Colors are the validated categorical slots 1 to 5 with a distinct marker per series, and every line is
-labeled directly, so the charts do not rely on color alone. The tables above carry the same numbers.
+Series are told apart by weight, dash pattern and a direct label, never by hue; the only color marks the
+default configuration. The tables above carry the same numbers. The raw results are in `benchmark.json`, and
+`foreman bench --redraw --out docs/benchmark.md` redraws the figures without rerunning.

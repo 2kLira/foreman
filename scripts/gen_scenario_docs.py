@@ -9,7 +9,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from foreman.cli import stats
+from foreman.diagram import render as diagram
 from foreman.scenarios import SCENARIOS, TASK, play
+from foreman.style import caption, picture, write_variants
 from foreman.timeline import collect, render
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
@@ -86,12 +88,14 @@ def usage_text(meter) -> str:
         if u.calls:
             rows.append(f"| {role} | {u.calls} | {u.failed or ''} | {u.input_tokens:,} | {u.output_tokens:,} |")
     t = meter.total()
-    rows.append(f"| **total** | **{t.calls}** | {t.failed or ''} | {t.input_tokens:,} | {t.output_tokens:,} |")
+    rows.append(f"| total | {t.calls} | {t.failed or ''} | {t.input_tokens:,} | {t.output_tokens:,} |")
     return "\n".join(rows)
 
 
 def main() -> None:
     (DOCS / "img").mkdir(parents=True, exist_ok=True)
+    write_variants(DOCS / "img", "pipeline", diagram)
+    fig = 0
     parts = [
         HEADER,
         "## Summary\n\n| scenario | verdict | rounds | subtasks | worker runs | model calls | notes |",
@@ -118,12 +122,13 @@ def main() -> None:
         )
 
         events, titles = collect(name, latency_scale=1.0)
-        svg = render(events, titles, f"{name}: {sc.title}", "simulated model latency, real orchestration")
-        (DOCS / "img" / f"timeline-{name}.svg").write_text(svg)
+        write_variants(DOCS / "img", f"timeline-{name}", lambda t, ev=events, ti=titles: render(ev, ti, t))
+        fig += 1
 
         bodies.append(
-            f"## {name}\n\n**{sc.title}.** {sc.story}\n\n{COMMENTARY[name]}\n\n"
-            f"![{name} timeline](img/timeline-{name}.svg)\n\n"
+            f"## {name}\n\n{sc.title}. {sc.story.replace('`', '')}\n\n{COMMENTARY[name]}\n\n"
+            f"{picture(f'img/timeline-{name}', f'Timeline of the {name} scenario')}\n"
+            f"{caption(fig, f'{sc.title}. One lane per subtask, simulated model latency, real orchestration.')}\n\n"
             f"Run it: `foreman demo {name}`\n\n```text\n{trace_text(p.state, markers)}\n```\n\n"
             f"Model usage (simulated tokens):\n\n{usage_text(p.llm.meter)}\n\n"
             f"Final answer:\n\n```text\n{p.state['final']}\n```\n"

@@ -139,3 +139,16 @@ the judge treats it like a spent budget.
 **Why.** Killing threads mid call leaves paid for work unusable and state ambiguous. A cooperative stop
 returns within one model call, keeps every verified answer, and reuses the budget path, so there is one way
 a run ends early, not two.
+
+## 18. One visual system, ink and a single accent
+
+**Decision.** Every figure, the viewer and the docs share `style.py`: ink on paper, three grays, and one
+accent (#D7261E) that always means "look here". Success is never green and failure is never a traffic
+light: failed attempts are hatched, rejections are open squares, and series are told apart by weight,
+dash and a direct label. Every SVG ships in a light and a dark variant selected with `<picture>`.
+
+**Why.** Candy palettes and red/green status colors read as a generated dashboard, and hue alone fails
+color blind readers and print anyway. Restricting color to one meaning makes the one thing that matters in
+each figure, the default configuration, the current threshold, a crash, a run waiting for a human, the only
+thing that stands out. The design was reviewed adversarially before it was built: three independent
+critiques of the charts, the viewer and the README, reconciled into this one system.

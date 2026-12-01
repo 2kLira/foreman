@@ -167,5 +167,25 @@ def test_timeline_renders_valid_svg():
     from foreman.timeline import collect, render
 
     events, titles = collect("chaos", latency_scale=0.0)
-    root = ET.fromstring(render(events, titles, "chaos", "test"))
-    assert root.tag.endswith("svg")
+    from foreman.style import THEMES
+
+    for theme in THEMES:
+        root = ET.fromstring(render(events, titles, theme))
+        assert root.tag.endswith("svg")
+
+
+def test_every_figure_uses_only_the_shared_palette():
+    """No color sneaks in outside the visual system: ink, grays, paper and the one accent."""
+    import re
+    from pathlib import Path
+
+    from foreman.style import THEMES
+
+    allowed = {
+        getattr(t, f).lower() for t in THEMES for f in ("paper", "ink", "ink2", "gray1", "gray2", "rule", "accent")
+    }
+    figures = sorted(Path("docs/img").glob("*.svg"))
+    assert figures, "figures missing; run the generators"
+    for path in figures:
+        used = {c.lower() for c in re.findall(r"#[0-9A-Fa-f]{6}", path.read_text())}
+        assert used <= allowed, f"{path.name} uses {used - allowed}"

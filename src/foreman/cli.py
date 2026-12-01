@@ -33,23 +33,27 @@ from .state import Event, PipelineState
 
 console = Console()
 
+# Same system as the figures: ink, dim gray, and one accent for the things to look at.
+ACCENT = "#D7261E"
 STYLE = {
-    "plan": "bold cyan",
-    "replan": "bold cyan",
-    "done": "green",
-    "retry": "yellow",
-    "backoff": "dim yellow",
-    "exhausted": "bold red",
-    "error": "bold red",
-    "accept": "green",
-    "reject": "red",
-    "gap": "magenta",
+    "plan": "bold",
+    "replan": "bold",
+    "done": "default",
+    "accept": "default",
+    "retry": "bold",
+    "exhausted": "bold",
+    "error": "bold",
+    "reject": "bold",
+    "backoff": "dim",
+    "gap": "bold",
     "verdict": "bold",
-    "complete": "bold green",
-    "partial": "bold yellow",
-    "crash": "bold white on red",
-    "resume": "bold black on green",
-    "accept_partial": "bold yellow",
+    "complete": "bold",
+    "partial": "bold",
+    "crash": f"bold {ACCENT}",
+    "resume": "bold",
+    "retry_human": f"bold {ACCENT}",
+    "accept_partial": f"bold {ACCENT}",
+    "cancelled": "bold",
 }
 
 
@@ -211,6 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("bench", help="fault injection benchmark")
     b.add_argument("--runs", type=int, default=200)
     b.add_argument("--out", default=None, help="write the markdown report and SVG chart next to this path")
+    b.add_argument("--redraw", action="store_true", help="redraw figures from the saved results, no rerun")
 
     cal = sub.add_parser("calibrate", help="measure the judge against labelled answers")
     cal.add_argument("--provider", choices=["scripted", "anthropic"], default="scripted")
@@ -246,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "bench":
         from .bench import main as bench_main
 
-        bench_main(args.runs, args.out)
+        bench_main(args.runs, args.out, args.redraw)
     elif args.cmd == "calibrate":
         from .calibrate import run as calibrate
 

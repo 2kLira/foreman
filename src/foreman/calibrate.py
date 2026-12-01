@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .bench import _marker
 from .corpus import Corpus, check_grounding
 from .graph import PipelineConfig
 from .judging import judge_output
@@ -27,6 +26,7 @@ from .llm import LLM
 from .models import Subtask, WorkerOutput
 from .rules import check
 from .scenarios import PLAN, TASK
+from .style import Theme, caption, open_svg, picture, text, write_variants
 
 DATA = Path(__file__).parent / "data" / "judge_eval.jsonl"
 THRESHOLDS = [round(0.4 + 0.05 * i, 2) for i in range(12)]  # 0.40 .. 0.95
@@ -119,62 +119,68 @@ def by_kind(llm: LLM, cfg: PipelineConfig, items: list[Item]) -> dict[str, Count
     return out
 
 
-def chart(rows_band: list[Row], rows_always: list[Row], current: float) -> str:
-    W, H, L, R, T, B = 760, 380, 56, 230, 74, 48
-    pw, ph = W - L - R, H - T - B
+def chart(rows_band: list[Row], rows_always: list[Row], current: float, t: Theme) -> str:
+    """Two small multiples sharing an x axis: false accepts on top, false rejects below.
+    Step lines, because the data is sampled at discrete thresholds."""
+    W, L, R = 640, 52, 160
+    PH, GAP, TOP = 150, 72, 40
+    H = TOP + 2 * PH + GAP + 56
+    pw = W - L - R
     lo, hi = THRESHOLDS[0], THRESHOLDS[-1]
 
-    def X(t: float) -> float:
-        return L + pw * (t - lo) / (hi - lo)
+    def X(v: float) -> float:
+        return L + pw * (v - lo) / (hi - lo)
 
-    def Y(v: float) -> float:
-        return T + ph * (1 - v)
+    out = open_svg(W, H, t)
+    panels = [("false accepts", "false_accept", TOP), ("false rejects", "false_reject", TOP + PH + GAP)]
+    for title, attr, top in panels:
 
-    font = 'font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif"'
-    p = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" {font}>',
-        f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
-        f'<text x="{L}" y="30" font-size="16" font-weight="600" fill="#1a1a1a">Judge calibration</text>',
-        f'<text x="{L}" y="50" font-size="12" fill="#6b6b6b">error rates on the labelled set by pass threshold, '
-        "lower is better</text>",
-    ]
-    for v in (0, 0.25, 0.5, 0.75, 1.0):
-        p.append(f'<line x1="{L}" x2="{L + pw}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="#ececec"/>')
-        p.append(f'<text x="{L - 8}" y="{Y(v) + 4:.1f}" font-size="11" fill="#6b6b6b" text-anchor="end">{v:.0%}</text>')
-    for t in THRESHOLDS[::2]:
-        p.append(
-            f'<text x="{X(t):.1f}" y="{T + ph + 18}" font-size="11" fill="#6b6b6b" text-anchor="middle">{t:.2f}</text>'
-        )
-    p.append(
-        f'<text x="{L + pw / 2}" y="{H - 8}" font-size="11" fill="#6b6b6b" text-anchor="middle">pass threshold</text>'
+        def Y(v: float, top: float = top) -> float:
+            return top + PH * (1 - v)
+
+        out.append(text(L, top - 12, title, t, size=12, color=t.ink2, caps=True))
+        for v in (0.5, 1.0):
+            out.append(
+                f'<line x1="{L}" x2="{L + pw}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="{t.rule}" stroke-width="0.75"/>'
+            )
+        for v in (0, 0.5, 1.0):
+            out.append(text(L - 10, Y(v) + 5, f"{v:.0%}", t, size=14, color=t.ink2, anchor="end", num=True))
+        out.append(f'<line x1="{L}" x2="{L + pw}" y1="{Y(0):.1f}" y2="{Y(0):.1f}" stroke="{t.ink}"/>')
+        labels: list[tuple[float, str, str]] = []
+        for name, rows, dash in (("always audit", rows_always, ""), ("band audit", rows_band, "5 3")):
+            vals = [getattr(r, attr) for r in rows]
+            d = f"M{X(rows[0].threshold):.1f},{Y(vals[0]):.1f}"
+            for r, v in zip(rows[1:], vals[1:], strict=True):
+                d += f" H{X(r.threshold):.1f} V{Y(v):.1f}"
+            dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
+            out.append(
+                f'<path d="{d}" fill="none" stroke="{t.ink}" stroke-width="1.75"{dash_attr}>'
+                f"<title>{name}, {title}</title></path>"
+            )
+            labels.append((Y(vals[-1]), name, dash))
+        last = -1e9
+        for y, name, dash in sorted(labels):
+            ly = max(y, last + 20)
+            last = ly
+            dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
+            out.append(
+                f'<line x1="{L + pw + 10}" x2="{L + pw + 30}" y1="{ly:.1f}" y2="{ly:.1f}" stroke="{t.ink}" '
+                f'stroke-width="1.75"{dash_attr}/>'
+            )
+            out.append(text(L + pw + 36, ly + 5, name, t, size=14, color=t.ink))
+    # current threshold through both panels
+    x = X(current)
+    out.append(
+        f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{TOP - 4}" y2="{TOP + 2 * PH + GAP}" stroke="{t.accent}" stroke-width="1.5"/>'
     )
-    p.append(
-        f'<line x1="{X(current):.1f}" x2="{X(current):.1f}" y1="{T - 6}" y2="{T + ph}" stroke="#1a1a1a" '
-        'stroke-dasharray="3 3"/>'
-    )
-    p.append(f'<text x="{X(current) + 4:.1f}" y="{T - 8}" font-size="11" fill="#1a1a1a">current {current}</text>')
-    series = [
-        ("false accepts, band audit", rows_band, "false_accept", "#257de0", "circle"),
-        ("false accepts, always audit", rows_always, "false_accept", "#f47230", "square"),
-        ("false rejects, band audit", rows_band, "false_reject", "#00b894", "diamond"),
-        ("false rejects, always audit", rows_always, "false_reject", "#f2a600", "triangle"),
-    ]
-    ends = []
-    for name, rows, attr, color, mk in series:
-        pts = [(X(r.threshold), Y(getattr(r, attr))) for r in rows]
-        d = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(pts))
-        p.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2"/>')
-        for r, (x, y) in zip(rows, pts, strict=True):
-            p.append(_marker(mk, x, y, color, f"{name}: {getattr(r, attr):.0%} at {r.threshold}"))
-        ends.append((pts[-1][1], name, color, mk))
-    last = -1e9
-    for y, name, color, mk in sorted(ends):
-        y = max(y, last + 16)
-        last = y
-        p.append(_marker(mk, L + pw + 26, y, color, name))
-        p.append(f'<text x="{L + pw + 38}" y="{y + 4:.1f}" font-size="11.5" fill="#1a1a1a">{name}</text>')
-    p.append("</svg>")
-    return "\n".join(p)
+    out.append(text(x + 6, TOP + 2, f"current {current:.2f}", t, size=12, color=t.accent, caps=True))
+    base = TOP + 2 * PH + GAP
+    for v in THRESHOLDS[::2]:
+        out.append(f'<line x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{base}" y2="{base + 4}" stroke="{t.ink}"/>')
+        out.append(text(X(v), base + 22, f"{v:.2f}", t, size=14, color=t.ink2, anchor="middle", num=True))
+    out.append(text(L + pw, H - 8, "pass threshold", t, size=12, color=t.ink2, anchor="end", caps=True))
+    out.append("</svg>")
+    return "\n".join(out)
 
 
 def run(provider: str = "scripted", out: str | None = None) -> None:
@@ -224,8 +230,7 @@ def run(provider: str = "scripted", out: str | None = None) -> None:
 
     if out:
         md = Path(out)
-        (md.parent / "img").mkdir(parents=True, exist_ok=True)
-        (md.parent / "img" / "calibration.svg").write_text(chart(rows, always, cfg.pass_score))
+        write_variants(md.parent / "img", "calibration", lambda t: chart(rows, always, cfg.pass_score, t))
         md.write_text(report(provider, items, scored, kinds, plain, rows, always, cfg))
         console.print(f"wrote {md}")
 
@@ -260,13 +265,14 @@ def report(
     trap_audit = max(s.audit for s in traps)
     return f"""# Judge calibration
 
-Generated by `foreman calibrate --out docs/calibration.md` with the **{provider}** reviewers. The labelled set
+Generated by `foreman calibrate --out docs/calibration.md` with the {provider} reviewers. The labelled set
 is [src/foreman/data/judge_eval.jsonl](../src/foreman/data/judge_eval.jsonl): {len(items)} answers to the demo
 subtasks, {n_good} good and {len(items) - n_good} bad, written by hand rather than generated by the scripted
 provider. Each bad answer belongs to one family of failure, so the results say not only how often the judge
 is wrong but how.
 
-![calibration](img/calibration.svg)
+{picture("img/calibration", "Judge error rates by pass threshold and audit policy")}
+{caption(1, "Judge error rates on the labelled set by pass threshold. Solid audits every answer, dashed audits narrow passes only; red marks the default threshold.")}
 
 ## What the production judge does with each kind (threshold {cfg.pass_score}, audit margin {cfg.audit_margin})
 
@@ -285,20 +291,20 @@ FA is the share of bad answers accepted, FR the share of good answers rejected. 
 
 ## Reading it
 
-**The free layers are reliable.** Rules and grounding caught {free_caught} of {len(free)} sloppy and
+The free layers are reliable. Rules and grounding caught {free_caught} of {len(free)} sloppy and
 hallucinated answers, before any reviewer was asked. Their accuracy does not depend on how good the reviewer
 is, which is why they run first.
 
-**The offline reviewers are keyword matchers, and hand written answers show what that costs.** At the
+The offline reviewers are keyword matchers, and hand written answers show what that costs. At the
 default threshold they reject {band[at].false_reject:.0%} of good answers, the ones that answer the question
 without repeating the subtask's words, and accept {band[at].false_accept:.0%} of bad ones. Lexical traps,
 answers that parrot the title while talking about something else, score at least {trap_review:.2f} with the
 first reviewer, so the band audit never fires for them. When the audit does run it scores them at most
 {trap_audit:.2f}, which is why auditing every answer cuts false accepts to {always[at].false_accept:.0%} for one
-extra call per answer. Nothing keyword based catches **generic** answers or answers that **contradict their
-own source**.
+extra call per answer. Nothing keyword based catches generic answers or answers that contradict their
+own source.
 
-**What this means for the benchmark.** Its 0% silent failure rate is real for the failure families it
+What this means for the benchmark. Its 0% silent failure rate is real for the failure families it
 injects, and this page is the evidence that it does not generalise to answers written by someone else. The
 scripted reviewers exist to exercise the routing, not to be good judges. The harness is the part that
 transfers: run `foreman calibrate --provider anthropic` with a key and the same tables describe the live

@@ -5,100 +5,291 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>foreman</title>
 <style>
-  :root { --ink:#141414; --ink2:#7a7a7a; --line:#ececec; --good:#0aac23; --bad:#dc3c3d; --wait:#b5b5b5; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; color:var(--ink); background:#fff; }
-  main { max-width:920px; margin:0 auto; padding:48px 20px 80px; }
-  h1 { font-size:15px; font-weight:600; letter-spacing:.02em; margin:0 0 4px; }
-  .sub { color:var(--ink2); margin:0 0 36px; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  select, button { font:inherit; border:1px solid var(--ink); background:#fff; color:var(--ink); padding:8px 14px; border-radius:0; }
-  button { cursor:pointer; } button.solid { background:var(--ink); color:#fff; }
-  button:disabled { opacity:.35; cursor:default; }
-  #story { color:var(--ink2); margin:18px 0 28px; min-height:3em; max-width:640px; }
-  #status { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink2); margin-bottom:10px; }
-  #log { font:12.5px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace; border-top:1px solid var(--line); }
-  .ev { display:grid; grid-template-columns:56px 92px 104px 34px 1fr; gap:8px; border-bottom:1px solid var(--line); padding:2px 0; }
-  .ev .t, .ev .n { color:var(--ink2); }
-  .k-done, .k-accept, .k-complete { color:var(--good); }
-  .k-retry, .k-reject, .k-exhausted, .k-error, .k-crash { color:var(--bad); }
-  .k-backoff { color:var(--wait); }
-  #ask { display:none; border:1px solid var(--ink); padding:18px; margin:24px 0; }
-  #ask input { font:inherit; width:100%; border:0; border-bottom:1px solid var(--ink); padding:6px 0; margin:12px 0 16px; outline:none; }
-  pre#final { white-space:pre-wrap; font:13px/1.6 ui-monospace,Menlo,monospace; background:#fafafa; padding:16px; display:none; }
-  @media (max-width:640px) { .ev { grid-template-columns:48px 1fr; } .ev .n,.ev .s { display:none; } }
+  :root {
+    --paper:#FFFFFF; --ink:#111111; --gray:#6B6B6B; --rule:#E4E4E4; --accent:#D7261E;
+    --sans:-apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper:#0D1117; --ink:#E6E6E6; --gray:#9A9A9A; --rule:#21262D; --accent:#F0524A; }
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { background:var(--paper); }
+  body { font:15px/24px var(--sans); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  main { max-width:720px; margin:0 auto; padding:64px 32px 96px; }
+  a { color:inherit; text-underline-offset:3px; text-decoration-thickness:1px; }
+  .label { font-size:11px; line-height:16px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--gray); }
+  .num { font-variant-numeric:tabular-nums; }
+
+  header { display:flex; justify-content:space-between; align-items:baseline; padding-bottom:16px; border-bottom:1px solid var(--ink); }
+  .wordmark { font-size:13px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; }
+  header nav { display:flex; gap:24px; font-size:13px; color:var(--gray); }
+  header nav a { color:var(--ink); }
+
+  .lead { font-size:22px; line-height:30px; letter-spacing:-.01em; max-width:34ch; margin:48px 0 32px; }
+
+  .controls { display:flex; gap:16px; align-items:flex-end; }
+  .field { flex:1; }
+  .field .label { display:block; margin-bottom:8px; }
+  select, input { font:inherit; color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--ink);
+    border-radius:0; height:40px; width:100%; outline:none; -webkit-appearance:none; appearance:none; }
+  .select { position:relative; }
+  .select::after { content:"↓"; position:absolute; right:0; top:8px; color:var(--gray); pointer-events:none; }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  .story { color:var(--gray); max-width:60ch; margin-top:16px; }
+
+  button { font:500 13px/1 var(--sans); letter-spacing:.06em; text-transform:uppercase; height:40px; padding:0 20px;
+    border-radius:0; cursor:pointer; border:1px solid var(--ink); background:transparent; color:var(--ink); }
+  button.primary { background:var(--ink); color:var(--paper); }
+  button.primary:hover { text-decoration:underline; text-underline-offset:3px; }
+  button:not(.primary):hover { background:var(--ink); color:var(--paper); }
+  button:disabled, button:disabled:hover { background:transparent; color:var(--gray); border-color:var(--rule); cursor:default; text-decoration:none; }
+
+  section { margin-top:64px; }
+  .progress { height:1px; background:var(--rule); margin:16px 0 0; }
+  .progress i { display:block; height:1px; background:var(--ink); width:0; transition:width .3s; }
+  .outcome { font-size:28px; line-height:34px; font-weight:500; letter-spacing:-.015em; margin-top:8px; }
+  .outcome.wait { color:var(--accent); }
+  .reason { color:var(--gray); margin-top:8px; }
+  .strip { display:grid; grid-template-columns:repeat(4, 1fr); margin-top:24px; border-top:1px solid var(--rule); }
+  .strip div { padding-top:12px; }
+  .strip b { display:block; font-size:22px; line-height:30px; font-weight:400; font-variant-numeric:tabular-nums; }
+
+  #decision { border-top:2px solid var(--accent); padding-top:16px; margin-top:32px; }
+  #decision .q { font-size:18px; line-height:26px; margin:8px 0 24px; max-width:48ch; }
+  #decision ul { list-style:none; margin:8px 0 24px; }
+  #decision ul li { border-bottom:1px solid var(--rule); padding:6px 0; }
+  #decision .buttons { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:24px; }
+
+  #answer .question { font-size:22px; line-height:30px; letter-spacing:-.01em; margin:16px 0 24px; max-width:34ch; }
+  #answer p { font-size:16px; line-height:26px; max-width:62ch; margin-bottom:16px; }
+  #answer .verdict { border-top:1px solid var(--ink); padding-top:16px; font-weight:500; }
+
+  .loghead, .row { display:grid; grid-template-columns:56px 88px 1fr; gap:16px; }
+  .loghead { position:sticky; top:0; background:var(--paper); padding:16px 0 8px; border-bottom:1px solid var(--ink); }
+  #log { font:12px/20px var(--mono); }
+  .row { padding:8px 0; border-bottom:1px solid var(--rule); position:relative; }
+  .row .t { text-align:right; color:var(--gray); font-variant-numeric:tabular-nums; }
+  .row .who { color:var(--gray); }
+  .row .verb { font-weight:600; }
+  .row .detail { display:block; color:var(--gray); }
+  .row.fail::before { content:""; position:absolute; left:-16px; top:8px; bottom:8px; width:2px; background:var(--ink); }
+  .row.human .verb { color:var(--accent); }
+  .empty { color:var(--gray); padding:16px 0; font-family:var(--sans); font-size:15px; }
+  #more { margin-top:16px; }
+
+  footer { margin-top:96px; padding-top:16px; border-top:1px solid var(--rule); color:var(--gray); font-size:13px; }
+  [hidden] { display:none !important; }
+
+  @media (max-width:640px) {
+    main { padding:40px 20px 72px; }
+    .lead, #answer .question { font-size:18px; line-height:26px; }
+    .outcome { font-size:22px; line-height:28px; }
+    .controls { flex-direction:column; align-items:stretch; }
+    #decision .buttons { grid-template-columns:1fr; }
+    .loghead, .row { grid-template-columns:48px 1fr; gap:12px; }
+    .loghead .who, .row .who { display:none; }
+    .row .detail .prefix { display:inline; }
+    .row.fail::before { left:-10px; }
+  }
+  .prefix { display:none; }
 </style>
 </head>
 <body>
 <main>
-  <h1>foreman</h1>
-  <p class="sub">Planner, parallel workers, a judge. Pick a scenario and watch the run stream from the API.</p>
-  <div class="row">
-    <select id="scenario"></select>
-    <button class="solid" id="go">Run</button>
+  <header>
+    <span class="wordmark">Foreman</span>
+    <nav><span>Simulated providers</span><a href="https://github.com/2kLira/foreman">Source ↗</a></nav>
+  </header>
+
+  <p class="lead">A planner splits the question, workers answer in parallel, a judge decides what ships.</p>
+
+  <div class="controls">
+    <label class="field"><span class="label">Scenario</span><span class="select"><select id="scenario"></select></span></label>
+    <button class="primary" id="go">Run</button>
   </div>
-  <p id="story"></p>
-  <div id="status"></div>
-  <div id="ask">
-    <div id="question"></div>
-    <input id="note" placeholder="note for the workers (optional)">
-    <div class="row">
-      <button class="solid" data-a="retry">Retry one more round</button>
-      <button data-a="accept_partial">Ship partial answer</button>
+  <p class="story" id="story"></p>
+
+  <section id="status" hidden>
+    <div class="label" id="state">Running</div>
+    <div class="progress"><i id="bar"></i></div>
+    <div class="outcome" id="outcome"></div>
+    <p class="reason" id="reason" hidden></p>
+    <div class="strip">
+      <div><span class="label">Subtasks</span><b id="n-sub">0</b></div>
+      <div><span class="label">Rounds</span><b id="n-round">0</b></div>
+      <div><span class="label">Retries</span><b id="n-retry">0</b></div>
+      <div><span class="label">Rejections</span><b id="n-reject">0</b></div>
     </div>
-  </div>
-  <div id="log"></div>
-  <pre id="final"></pre>
+
+    <div id="decision" hidden>
+      <div class="label">Decision required</div>
+      <p class="q" id="question"></p>
+      <div class="label">Open gaps</div>
+      <ul id="gaps"></ul>
+      <label><span class="label">Note to workers</span><input id="note" autocomplete="off"></label>
+      <div class="buttons">
+        <button class="primary" data-a="retry">Retry one more round</button>
+        <button data-a="accept_partial">Ship partial answer</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="answer" hidden>
+    <div class="label">Answer</div>
+    <div id="answer-body"></div>
+  </section>
+
+  <section>
+    <div class="loghead label"><span>Time</span><span class="who">Actor</span><span>Event</span></div>
+    <div id="log"><div class="empty">No events yet. Pick a scenario and run it.</div></div>
+    <button id="more" hidden></button>
+  </section>
+
+  <footer id="footer">Guillermo Lira</footer>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-let scenarios = [], runId = null, t0 = null, seen = 0;
+const FAIL = new Set(["retry", "reject", "exhausted", "error", "crash", "cancelled"]);
+const OK = new Set(["done", "accept", "complete"]);
+let scenarios = [], runId = null, events = [], names = {}, seen = 0, collapsed = false, started = 0;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
 
 fetch("/scenarios").then(r => r.json()).then(list => {
   scenarios = list;
-  $("scenario").innerHTML = list.map(s => `<option value="${s.name}">${s.name}</option>`).join("");
+  $("scenario").innerHTML = list.map(s => `<option value="${s.name}">${esc(s.title)}</option>`).join("");
   const pick = new URLSearchParams(location.search).get("scenario");
-  $("scenario").value = pick && list.some(s => s.name === pick) ? pick : "chaos"; showStory();
-  if (pick) $("go").click();  // /?scenario=chaos starts immediately, handy for sharing a demo link
-});
+  $("scenario").value = pick && list.some(s => s.name === pick) ? pick : "chaos";
+  showStory();
+  if (pick) run();  // /?scenario=chaos starts immediately, handy as a demo link
+}).catch(() => { $("story").textContent = "Could not reach the API."; });
 $("scenario").onchange = showStory;
-function showStory() { const s = scenarios.find(x => x.name === $("scenario").value); $("story").textContent = s ? s.story : ""; }
+function showStory() {
+  const s = scenarios.find(x => x.name === $("scenario").value);
+  $("story").textContent = s ? s.story.replace(/`/g, "") : "";
+}
 
-function esc(s) { return String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function learnNames(e) {
+  if (e.node !== "planner") return;
+  e.detail.split(", ").forEach(p => { const [id, ...t] = p.split(":"); if (t.length) names[id] = t.join(":"); });
+}
+
+function renderLog() {
+  const sorted = [...events].sort((a, b) => a.t - b.t);
+  const rows = [];
+  for (const e of sorted) {
+    if (e.kind === "start" || (e.node === "pipeline" && e.kind === "start")) continue;
+    if (e.kind === "backoff") {  // fold the wait into the failed attempt it follows
+      const prev = [...rows].reverse().find(r => r.e.subtask === e.subtask && r.e.kind === "retry");
+      if (prev) prev.extra = `waited ${e.dur.toFixed(1)}s`;
+      continue;
+    }
+    rows.push({ e });
+  }
+  const shown = collapsed ? rows.slice(0, 5) : rows;
+  $("log").innerHTML = rows.length ? shown.map(({ e, extra }) => {
+    const glyph = FAIL.has(e.kind) ? "× " : OK.has(e.kind) ? "✓ " : "";
+    const cls = FAIL.has(e.kind) ? "row fail" : e.node === "human" ? "row human" : "row";
+    const subject = e.subtask ? ` ${esc(names[e.subtask] || e.subtask)}` : "";
+    const detail = [e.detail, extra].filter(Boolean).join(", ");
+    return `<div class="${cls}"><span class="t">${(e.t - started).toFixed(1)}s</span><span class="who">${e.node}</span>`
+      + `<span><span class="verb">${glyph}${e.kind.replace("_", " ")}</span>${subject}`
+      + `<span class="detail"><span class="prefix">${e.node} · </span>${esc(detail)}</span></span></div>`;
+  }).join("") : `<div class="empty">No events yet.</div>`;
+  $("more").hidden = !(collapsed && rows.length > 5);
+  $("more").textContent = `Show all ${rows.length} events`;
+}
+
+function counters() {
+  const rounds = Math.max(0, ...events.filter(e => e.kind === "start" && e.node === "worker")
+    .map(e => parseInt((e.detail.match(/round (\d+)/) || [0, 0])[1])));
+  $("n-sub").textContent = Object.keys(names).length;
+  $("n-round").textContent = rounds;
+  $("n-retry").textContent = events.filter(e => e.kind === "retry").length;
+  $("n-reject").textContent = events.filter(e => e.kind === "reject").length;
+  $("bar").style.width = `${Math.min(rounds / 3, 1) * 100}%`;
+  return rounds;
+}
+
 function addEvent(e) {
-  if (t0 === null) t0 = e.t;
-  const div = document.createElement("div");
-  div.className = "ev";
-  div.innerHTML = `<span class="t">${Math.round((e.t - t0) * 1000)}</span><span class="n">${e.node}</span>`
-    + `<span class="k-${e.kind}">${e.kind}</span><span class="s">${e.subtask || ""}</span><span>${esc(e.detail)}</span>`;
-  $("log").appendChild(div);
+  if (!started) started = e.t;
+  learnNames(e); events.push(e); seen++;
+  const rounds = counters();
+  if ($("state").textContent === "Running") $("outcome").textContent = rounds ? `Round ${rounds}` : "Planning";
+  renderLog();
+}
+
+function renderAnswer(final) {
+  const lines = final.split("\n").map(l => l.trim()).filter(Boolean);
+  let html = "";
+  for (const l of lines) {
+    if (l.startsWith("Answer to:")) html += `<p class="question">${esc(l.slice(10).trim())}</p>`;
+    else if (/^(Recommendation|Not covered)/.test(l)) html += `<p class="verdict">${esc(l)}</p>`;
+    else {
+      const m = l.match(/^\[(.+?)\]\s*(.*)$/);
+      html += m ? `<p><strong>${esc(m[1])}.</strong> ${esc(m[2])}</p>` : `<p>${esc(l)}</p>`;
+    }
+  }
+  $("answer-body").innerHTML = html;
+}
+
+function render(v) {
+  $("status").hidden = false;
+  const paused = v.status === "paused";
+  $("state").textContent = { running: "Running", paused: "Paused", done: "Done", failed: "Failed" }[v.status];
+  $("outcome").classList.toggle("wait", paused);
+  if (paused) $("outcome").textContent = "Waiting for a decision";
+  if (v.status === "done") {
+    $("outcome").textContent = v.verdict === "accept" ? "Accepted. Every subtask verified."
+      : `Partial. ${v.gaps.length} gap${v.gaps.length === 1 ? "" : "s"}: ${v.gaps.join(", ")}.`;
+    $("bar").style.width = "100%";
+  }
+  if (v.status === "failed") $("outcome").textContent = "Failed";
+  $("reason").hidden = !(v.stop_reason || v.error);
+  $("reason").textContent = v.stop_reason ? `Stopped early: ${v.stop_reason}.` : (v.error || "");
+  $("decision").hidden = !paused;
+  if (paused && v.question) {
+    $("question").textContent = v.question.question;
+    $("gaps").innerHTML = v.question.gaps.map(g => `<li>${esc(g)}</li>`).join("");
+  }
+  $("answer").hidden = !v.final;
+  if (v.final) renderAnswer(v.final);
+  const busy = v.status === "running" || paused;
+  $("go").disabled = busy;
+  if (v.status === "done" || v.status === "failed") {
+    collapsed = events.length > 8; renderLog();
+    const calls = Object.values(v.usage || {}).reduce((n, u) => n + u.calls, 0);
+    const secs = events.length ? (Math.max(...events.map(e => e.t + e.dur)) - started).toFixed(1) : "0";
+    $("footer").textContent = `Run ${v.id}  ·  ${secs}s  ·  ${calls} model calls  ·  Guillermo Lira`;
+  }
 }
 
 function listen() {
   const es = new EventSource(`/runs/${runId}/events?after=${seen}`);
-  es.addEventListener("trace", m => { seen++; addEvent(JSON.parse(m.data)); });
+  es.addEventListener("trace", m => addEvent(JSON.parse(m.data)));
   es.addEventListener("status", m => { es.close(); render(JSON.parse(m.data)); });
+  es.onerror = () => { if (es.readyState === EventSource.CLOSED) return;
+    es.close(); $("outcome").textContent = "Connection lost"; $("go").disabled = false; $("go").textContent = "Retry"; };
 }
 
-function render(v) {
-  $("status").textContent = v.status + (v.verdict ? ` · ${v.verdict}` : "") + (v.stop_reason ? ` · ${v.stop_reason}` : "");
-  $("ask").style.display = v.status === "paused" ? "block" : "none";
-  if (v.question) $("question").textContent = `${v.question.question} Gaps: ${v.question.gaps.join(", ")}.`;
-  if (v.final) { $("final").style.display = "block"; $("final").textContent = v.final; }
-  $("go").disabled = v.status === "running" || v.status === "paused";
-}
-
-$("go").onclick = async () => {
-  $("log").innerHTML = ""; $("final").style.display = "none"; t0 = null; seen = 0;
+async function run() {
+  events = []; names = {}; seen = 0; collapsed = false; started = 0;
+  $("answer").hidden = true; $("decision").hidden = true; $("go").textContent = "Run";
+  $("state").textContent = "Running"; $("outcome").textContent = "Planning"; $("outcome").classList.remove("wait");
+  $("footer").textContent = "Guillermo Lira";
+  renderLog(); counters();
   const r = await fetch("/runs", { method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({ scenario: $("scenario").value }) });
   const v = await r.json(); runId = v.id; render(v); listen();
-};
+}
+$("go").onclick = run;
+$("more").onclick = () => { collapsed = false; renderLog(); };
 
-document.querySelectorAll("#ask button").forEach(b => b.onclick = async () => {
+document.querySelectorAll("#decision button").forEach(b => b.onclick = async () => {
   const r = await fetch(`/runs/${runId}/decision`, { method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({ action: b.dataset.a, note: $("note").value }) });
-  render(await r.json()); listen();
+  $("state").textContent = "Running"; render(await r.json()); listen();
 });
 </script>
 </body>
