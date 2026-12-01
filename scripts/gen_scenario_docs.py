@@ -57,6 +57,10 @@ COMMENTARY = {
     "calls LangGraph's `interrupt()`, the run is parked in the checkpointer, and the caller gets the question, "
     "the gaps and the reasons. Here the reviewer grants one more round with a note; the note is appended to "
     "the worker's feedback.",
+    "over_budget": "Budgets are checked between rounds, so a round in flight always finishes and nothing is "
+    "cut off mid call. Once the limit is reached the judge gives up instead of starting the repair round, and "
+    "the stated reason travels with the result (`stop_reason`). The synthesizer still runs so the caller "
+    "gets an answer; that last call is the only one past the limit.",
     "chaos": "Four failures in one run, each handled by its own mechanism: the timeout by the worker retry, the "
     "sloppy answer by the rules, the off topic answer by the LLM review, the missing subtask by a replan. "
     "Rejected work and the new subtask run together in round 2.",

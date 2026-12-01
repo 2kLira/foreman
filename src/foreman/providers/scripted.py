@@ -11,6 +11,7 @@ import re
 import threading
 import time
 from collections import defaultdict
+from typing import Any
 
 from .. import prompts
 from ..llm import Meter, TransientLLMError
@@ -203,6 +204,26 @@ class ScriptedLLM:
             m.tokens(est_tokens(prompt), est_tokens(out.model_dump_json()))
             return out
 
+    def audit(self, task: str, subtask: Subtask, output: WorkerOutput) -> LLMReview:
+        with self.meter.measure("audit") as m:
+            self._sleep(LATENCY["judge"])
+            # Stricter signal: does the answer engage with the instructions,
+            # not just the title? This is what catches "mentions cost, is about coffee".
+            wanted = keywords(subtask.instructions)
+            overlap = len(wanted & keywords(output.summary)) / max(len(wanted), 1)
+            score = round(0.4 + 0.6 * overlap, 2)
+            feedback = (
+                "Carries out the instructions."
+                if score >= 0.7
+                else f"Mentions the topic but does not do what was asked: {subtask.instructions}"
+            )
+            out = LLMReview(score=score, feedback=feedback)
+            prompt = prompts.AUDIT.format(
+                task=task, title=subtask.title, instructions=subtask.instructions, answer=output.model_dump_json()
+            )
+            m.tokens(est_tokens(prompt), est_tokens(out.model_dump_json()))
+            return out
+
     def coverage(self, task: str, plan: list[Subtask], results: dict[str, WorkerResult]) -> Coverage:
         with self.meter.measure("coverage") as m:
             self._sleep(LATENCY["coverage"])
@@ -248,7 +269,7 @@ class RandomFaultLLM(ScriptedLLM):
 
     MIX = (("timeout", 0.5), ("sloppy", 0.3), ("off_topic", 0.2))
 
-    def __init__(self, initial_plan: list[Subtask], p: float, seed: int = 0, **kw) -> None:
+    def __init__(self, initial_plan: list[Subtask], p: float, seed: int = 0, **kw: Any) -> None:
         super().__init__(initial_plan, **kw)
         self.p, self.seed = p, seed
 

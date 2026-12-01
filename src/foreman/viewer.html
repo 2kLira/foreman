@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>foreman</title>
+<style>
+  :root { --ink:#141414; --ink2:#7a7a7a; --line:#ececec; --good:#0aac23; --bad:#dc3c3d; --wait:#b5b5b5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:920px; margin:0 auto; padding:48px 20px 80px; }
+  h1 { font-size:15px; font-weight:600; letter-spacing:.02em; margin:0 0 4px; }
+  .sub { color:var(--ink2); margin:0 0 36px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  select, button { font:inherit; border:1px solid var(--ink); background:#fff; color:var(--ink); padding:8px 14px; border-radius:0; }
+  button { cursor:pointer; } button.solid { background:var(--ink); color:#fff; }
+  button:disabled { opacity:.35; cursor:default; }
+  #story { color:var(--ink2); margin:18px 0 28px; min-height:3em; max-width:640px; }
+  #status { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink2); margin-bottom:10px; }
+  #log { font:12.5px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace; border-top:1px solid var(--line); }
+  .ev { display:grid; grid-template-columns:56px 92px 104px 34px 1fr; gap:8px; border-bottom:1px solid var(--line); padding:2px 0; }
+  .ev .t, .ev .n { color:var(--ink2); }
+  .k-done, .k-accept, .k-complete { color:var(--good); }
+  .k-retry, .k-reject, .k-exhausted, .k-error, .k-crash { color:var(--bad); }
+  .k-backoff { color:var(--wait); }
+  #ask { display:none; border:1px solid var(--ink); padding:18px; margin:24px 0; }
+  #ask input { font:inherit; width:100%; border:0; border-bottom:1px solid var(--ink); padding:6px 0; margin:12px 0 16px; outline:none; }
+  pre#final { white-space:pre-wrap; font:13px/1.6 ui-monospace,Menlo,monospace; background:#fafafa; padding:16px; display:none; }
+  @media (max-width:640px) { .ev { grid-template-columns:48px 1fr; } .ev .n,.ev .s { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>foreman</h1>
+  <p class="sub">Planner, parallel workers, a judge. Pick a scenario and watch the run stream from the API.</p>
+  <div class="row">
+    <select id="scenario"></select>
+    <button class="solid" id="go">Run</button>
+  </div>
+  <p id="story"></p>
+  <div id="status"></div>
+  <div id="ask">
+    <div id="question"></div>
+    <input id="note" placeholder="note for the workers (optional)">
+    <div class="row">
+      <button class="solid" data-a="retry">Retry one more round</button>
+      <button data-a="accept_partial">Ship partial answer</button>
+    </div>
+  </div>
+  <div id="log"></div>
+  <pre id="final"></pre>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let scenarios = [], runId = null, t0 = null, seen = 0;
+
+fetch("/scenarios").then(r => r.json()).then(list => {
+  scenarios = list;
+  $("scenario").innerHTML = list.map(s => `<option value="${s.name}">${s.name}</option>`).join("");
+  const pick = new URLSearchParams(location.search).get("scenario");
+  $("scenario").value = pick && list.some(s => s.name === pick) ? pick : "chaos"; showStory();
+  if (pick) $("go").click();  // /?scenario=chaos starts immediately, handy for sharing a demo link
+});
+$("scenario").onchange = showStory;
+function showStory() { const s = scenarios.find(x => x.name === $("scenario").value); $("story").textContent = s ? s.story : ""; }
+
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function addEvent(e) {
+  if (t0 === null) t0 = e.t;
+  const div = document.createElement("div");
+  div.className = "ev";
+  div.innerHTML = `<span class="t">${Math.round((e.t - t0) * 1000)}</span><span class="n">${e.node}</span>`
+    + `<span class="k-${e.kind}">${e.kind}</span><span class="s">${e.subtask || ""}</span><span>${esc(e.detail)}</span>`;
+  $("log").appendChild(div);
+}
+
+function listen() {
+  const es = new EventSource(`/runs/${runId}/events?after=${seen}`);
+  es.addEventListener("trace", m => { seen++; addEvent(JSON.parse(m.data)); });
+  es.addEventListener("status", m => { es.close(); render(JSON.parse(m.data)); });
+}
+
+function render(v) {
+  $("status").textContent = v.status + (v.verdict ? ` · ${v.verdict}` : "") + (v.stop_reason ? ` · ${v.stop_reason}` : "");
+  $("ask").style.display = v.status === "paused" ? "block" : "none";
+  if (v.question) $("question").textContent = `${v.question.question} Gaps: ${v.question.gaps.join(", ")}.`;
+  if (v.final) { $("final").style.display = "block"; $("final").textContent = v.final; }
+  $("go").disabled = v.status === "running" || v.status === "paused";
+}
+
+$("go").onclick = async () => {
+  $("log").innerHTML = ""; $("final").style.display = "none"; t0 = null; seen = 0;
+  const r = await fetch("/runs", { method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ scenario: $("scenario").value }) });
+  const v = await r.json(); runId = v.id; render(v); listen();
+};
+
+document.querySelectorAll("#ask button").forEach(b => b.onclick = async () => {
+  const r = await fetch(`/runs/${runId}/decision`, { method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ action: b.dataset.a, note: $("note").value }) });
+  render(await r.json()); listen();
+});
+</script>
+</body>
+</html>

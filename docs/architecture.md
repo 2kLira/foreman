@@ -65,10 +65,12 @@ After a replan, pending work is the rejected subtasks plus the new ones, so both
 blind retry; the judge decides what happens next.
 
 **judge.** For every subtask not yet accepted, in parallel: a failed worker is rejected; otherwise the rules
-run; only if they pass does the LLM score it against `pass_score`. Then, if rounds remain, a coverage check
-looks for missing aspects. The verdict is the first that applies: all accepted and nothing missing →
-`accept`; out of rounds → `escalate` (with `human_review`) or `give_up`; something missing → `replan`;
-otherwise `revise`.
+run; only if they pass does the LLM score it against `pass_score`. A score inside
+`[pass_score, pass_score + audit_margin)` triggers `llm.audit`, a stricter reviewer that checks the answer
+against the subtask's instructions, and the lower of the two scores wins. Then, if rounds remain, a coverage
+check looks for missing aspects. The verdict is the first that applies: all accepted and nothing missing →
+`accept`; budget spent → `give_up` with a `stop_reason`; out of rounds → `escalate` (with `human_review`)
+or `give_up`; something missing → `replan`; otherwise `revise`.
 
 **human_review.** Calls `interrupt()` with the question, the gaps and the judge's reasons. The run is parked
 in the checkpointer until someone resumes it with a `HumanDecision`. `retry` grants one more round and
@@ -105,6 +107,8 @@ The crash is simulated with an exception deriving from `BaseException`. Applicat
 | incomplete plan | judge coverage check → planner | append only replan |
 | coordinator transient error | LangGraph `RetryPolicy` | retries, then the run fails loudly |
 | process dies | checkpointer | `Execution.resume()`, finished work restored |
+| narrow pass by a lenient reviewer | judge, audit layer | stricter second review against the instructions |
+| budget spent | judge | `give_up` with `stop_reason`, no new round |
 | nothing converges | judge → human or synthesizer | `escalate` to a person, or `give_up` with named gaps |
 
 ## Cost bounds and metering
@@ -114,15 +118,30 @@ With R = `max_rounds`, K = `max_subtasks` and A = `worker_max_attempts`:
 ```
 worker calls      ≤ R · K · A
 judge reviews     ≤ R · K
+audits            ≤ R · K      (0 when audit_margin is 0)
 coverage checks   ≤ R − 1
 planner calls     ≤ R
 synthesizer       = 1
 ```
 
-That is at most 78 calls with the defaults, plus one round's worth for every retry a human grants. Each
+`worst_case_calls(cfg)` computes it: 96 with the defaults, plus one round's worth for every retry a human
+grants. It is not just documentation; `tests/test_properties.py` checks every generated run against it.
+
+Budgets sit on top of the bound. `max_model_calls` and `max_cost_usd` are checked by the judge between
+rounds, against the provider's meter. A round in flight always finishes, so no call is cut off halfway;
+once the budget is spent no new round starts and the final synthesis is the only call past the limit. Each
 provider owns a thread safe `Meter` that records calls, failures, input and output tokens and latency per
 role. The live provider reads real usage from the API response (`include_raw=True` on structured output);
 the offline provider estimates it from the actual prompt templates.
+
+## HTTP service
+
+`foreman.server` wraps `Execution` in FastAPI. Each run gets its own provider (so its own meter and budget),
+its own thread id in the checkpointer, and a background thread. Events are pushed into a per run list
+guarded by a `threading.Condition`; the SSE endpoint replays from `?after=n` and then waits on the condition
+for new events, sending keepalives while idle and a final `status` event when the run finishes or pauses.
+A paused run is answered with `POST /runs/{id}/decision`, which resumes it on a new thread. A decision for
+a run that is not paused is a 409, not a silent no-op.
 
 ## Testing strategy
 
@@ -131,3 +150,9 @@ and a queue of coverage gaps; `RandomFaultLLM` draws faults from a seeded RNG pe
 are reproducible regardless of thread interleaving. Everything else, including concurrency, reducers,
 routing, retries, checkpoints and interrupts, is the production code path. Tests assert on traces, call
 counts and final state, never on generated wording.
+
+Example tests pin the scenarios. Property tests generate fault scripts, plan gaps and configurations with
+Hypothesis and assert invariants: termination, the call bound, accepted work never redone, the synthesizer
+only seeing accepted work, gaps always named, budgets respected, and no bad answer shipping when judge and
+audit are on. API tests drive the service through FastAPI's test client. The package is `mypy --strict`
+clean.

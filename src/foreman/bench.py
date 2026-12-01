@@ -8,29 +8,34 @@ answers 30%, off topic answers 20%). Each run ends in exactly one outcome:
     partial     the pipeline gave up and said what was missing
     wrong       a bad answer reached the final output (silent failure)
 
-Four configurations isolate what each mechanism buys.
+Five configurations isolate what each mechanism buys.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from .graph import PipelineConfig, run
 from .providers.scripted import RandomFaultLLM, is_bad
 from .scenarios import PLAN, TASK
+from .state import PipelineState
 
 CONFIGS: dict[str, PipelineConfig] = {
     "naive": PipelineConfig(worker_max_attempts=1, max_rounds=1, judge_enabled=False, backoff_base=0),
     "retry only": PipelineConfig(worker_max_attempts=3, max_rounds=1, judge_enabled=False, backoff_base=0),
-    "retry + judge, 1 round": PipelineConfig(worker_max_attempts=3, max_rounds=1, backoff_base=0),
-    "retry + judge loop (default)": PipelineConfig(worker_max_attempts=3, max_rounds=3, backoff_base=0),
+    "retry + judge, 1 round": PipelineConfig(worker_max_attempts=3, max_rounds=1, audit_margin=0, backoff_base=0),
+    "judge loop": PipelineConfig(worker_max_attempts=3, max_rounds=3, audit_margin=0, backoff_base=0),
+    "judge loop + audit (default)": PipelineConfig(worker_max_attempts=3, max_rounds=3, backoff_base=0),
 }
 FAULT_RATES = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 
+SURFACE = "#ffffff"
+
 # validated categorical slots 1-4 (see docs/benchmark.md); markers are the secondary encoding
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]
-MARKERS = ["circle", "square", "diamond", "triangle"]
+COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"]
+MARKERS = ["circle", "square", "diamond", "triangle", "ring"]
 
 
 @dataclass
@@ -41,7 +46,7 @@ class Cell:
     calls: float
 
 
-def outcome(state) -> str:
+def outcome(state: PipelineState) -> str:
     shipped = [
         state["results"][sid]
         for sid, rev in state["reviews"].items()
@@ -59,10 +64,10 @@ def measure(cfg: PipelineConfig, p: float, runs: int) -> Cell:
         llm = RandomFaultLLM(PLAN, p=p, seed=seed)
         counts[outcome(run(TASK, llm, cfg))] += 1
         calls += llm.meter.total().calls
-    return Cell(*(counts[k] / runs for k in ("correct", "partial", "wrong")), calls / runs)
+    return Cell(counts["correct"] / runs, counts["partial"] / runs, counts["wrong"] / runs, calls / runs)
 
 
-def benchmark(runs: int = 200, progress=None) -> dict[str, dict[float, Cell]]:
+def benchmark(runs: int = 200, progress: Callable[[str, float], None] | None = None) -> dict[str, dict[float, Cell]]:
     out: dict[str, dict[float, Cell]] = {}
     for name, cfg in CONFIGS.items():
         out[name] = {}
@@ -83,6 +88,10 @@ def _marker(kind: str, x: float, y: float, color: str, tip: str) -> str:
         return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="{color}" {ring}>{t}</circle>'
     if kind == "square":
         return f'<rect x="{x - 4.5:.1f}" y="{y - 4.5:.1f}" width="9" height="9" rx="1" fill="{color}" {ring}>{t}</rect>'
+    if kind == "ring":
+        return (
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{SURFACE}" stroke="{color}" stroke-width="2.5">{t}</circle>'
+        )
     if kind == "diamond":
         pts = f"{x:.1f},{y - 6:.1f} {x + 6:.1f},{y:.1f} {x:.1f},{y + 6:.1f} {x - 6:.1f},{y:.1f}"
         return f'<polygon points="{pts}" fill="{color}" {ring}>{t}</polygon>'
@@ -183,8 +192,9 @@ the final output without anyone noticing, which is the outcome that actually hur
 |---|---|---|---|
 | naive | 1 | off | 1 |
 | retry only | 3 | off | 1 |
-| retry + judge, 1 round | 3 | on | 1 |
-| retry + judge loop (default) | 3 | on | 3 |
+| retry + judge, 1 round | 3 | on, no audit | 1 |
+| judge loop | 3 | on, no audit | 3 |
+| judge loop + audit (default) | 3 | on, plus a stricter second review for narrow passes | 3 |
 
 ![correct rate](img/bench-correct.svg)
 
@@ -213,15 +223,15 @@ silent failure rate climbs with p no matter how many attempts a worker gets. A s
 of those into honest partial answers, and the feedback loop turns most partials back into correct ones. The
 cost is visible in the last table: extra calls are only spent on the runs that needed them.
 
-The judge is not perfect, and the benchmark is built to show it. Every remaining silent failure in the judged
-configurations has the same cause: the off topic answer mentions "maintenance cost", and the offline judge,
-which scores relevance by keyword overlap, accepts it for the subtask "Cost comparison" with a score of 0.75.
-That is the classic weakness of lexical checks and the reason the live judge is a model. It also explains why
-the loop shows slightly more silent failures than a single round: every extra attempt is another chance to
-draw that answer. The number to watch when you swap in a real judge is exactly this row; raising `pass_score`
-or adding a second reviewer for low margin scores are the obvious next experiments.
+The plain judge loop is not perfect, and the benchmark was built to show it. Every silent failure it lets
+through has the same cause: the off topic answer mentions "maintenance cost", and the first reviewer, which
+scores relevance against the subtask title, gives it 0.75 for "Cost comparison". That is a narrow pass, just
+above the 0.7 bar. The fix is targeted at exactly that band: answers scoring within `audit_margin` of the bar
+get a stricter second review that checks the answer against the subtask's instructions instead of its title.
+Confident passes skip it, so the extra cost lands only on the runs that need it. Compare the last two rows
+of each table to see what that buys.
 
-Colors are the validated categorical slots 1 to 4 with a distinct marker per series, and every line is
+Colors are the validated categorical slots 1 to 5 with a distinct marker per series, and every line is
 labeled directly, so the charts do not rely on color alone. The tables above carry the same numbers.
 """
 

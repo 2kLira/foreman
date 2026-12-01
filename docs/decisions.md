@@ -76,3 +76,37 @@ it lets through instead of tuning them away.
 **Why.** A chart where the judge is perfect proves nothing. Showing where a lexical check gets fooled (an off
 topic answer that mentions "cost" passes for "Cost comparison") is the honest argument for a model based
 judge, and it tells anyone plugging in a real judge which metric to watch.
+
+## 11. Fix the judge where it fails, not everywhere
+
+**Decision.** A stricter audit review runs only for answers that pass by less than `audit_margin`.
+
+**Why.** The benchmark showed every silent failure of the plain judge was a narrow pass (0.75 against a 0.7
+bar). Auditing everything would roughly double review cost to fix a problem that lives in one score band.
+Targeting the band took silent failures from 11% to 0% at a 30% fault rate for about 0.3 extra calls per
+run. The benchmark keeps the unaudited configuration so the before and after stay visible.
+
+## 12. Budgets are checked between rounds
+
+**Decision.** `max_model_calls` and `max_cost_usd` stop new rounds; they do not interrupt calls in flight.
+
+**Why.** Killing a call halfway wastes what was already paid for and leaves state ambiguous. Checking at
+the judge, where the decision to spend more is made anyway, keeps the overshoot bounded to the final
+synthesis and makes the stop explainable (`stop_reason`). The bound for a run without budgets is still
+`worst_case_calls(cfg)`.
+
+## 13. Invariants as property tests
+
+**Decision.** The claims in the README (bounded cost, accepted work is final, nothing unreviewed ships)
+are tested with Hypothesis over generated fault scripts and configurations, not only with examples.
+
+**Why.** Example tests prove the paths I thought of. Generated inputs find the ones I did not, and when one
+fails Hypothesis shrinks it to a minimal case. A documented bound that is never checked is a guess.
+
+## 14. Strict typing
+
+**Decision.** The package passes `mypy --strict`, enforced in CI.
+
+**Why.** Graph nodes pass dictionaries around, which is exactly where typos and None leaks hide. Typing the
+state, node updates and provider protocol caught a real gap (an `ok` result whose output could be `None`
+reaching the rules) that is now an explicit assertion.

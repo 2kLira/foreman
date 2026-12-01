@@ -4,18 +4,18 @@
 <text x="20" y="50" font-size="12" fill="#6b6b6b">simulated model latency, real orchestration</text>
 <line x1="190.0" x2="190.0" y1="72" y2="294" stroke="#ececec"/>
 <text x="190.0" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">0s</text>
-<line x1="308.5" x2="308.5" y1="72" y2="294" stroke="#ececec"/>
-<text x="308.5" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">0.5s</text>
-<line x1="427.0" x2="427.0" y1="72" y2="294" stroke="#ececec"/>
-<text x="427.0" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">1s</text>
-<line x1="545.4" x2="545.4" y1="72" y2="294" stroke="#ececec"/>
-<text x="545.4" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">1.5s</text>
-<line x1="663.9" x2="663.9" y1="72" y2="294" stroke="#ececec"/>
-<text x="663.9" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">2s</text>
-<line x1="782.4" x2="782.4" y1="72" y2="294" stroke="#ececec"/>
-<text x="782.4" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">2.5s</text>
-<line x1="900.9" x2="900.9" y1="72" y2="294" stroke="#ececec"/>
-<text x="900.9" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">3s</text>
+<line x1="308.6" x2="308.6" y1="72" y2="294" stroke="#ececec"/>
+<text x="308.6" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">0.5s</text>
+<line x1="427.3" x2="427.3" y1="72" y2="294" stroke="#ececec"/>
+<text x="427.3" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">1s</text>
+<line x1="545.9" x2="545.9" y1="72" y2="294" stroke="#ececec"/>
+<text x="545.9" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">1.5s</text>
+<line x1="664.5" x2="664.5" y1="72" y2="294" stroke="#ececec"/>
+<text x="664.5" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">2s</text>
+<line x1="783.2" x2="783.2" y1="72" y2="294" stroke="#ececec"/>
+<text x="783.2" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">2.5s</text>
+<line x1="901.8" x2="901.8" y1="72" y2="294" stroke="#ececec"/>
+<text x="901.8" y="308" font-size="10.5" fill="#6b6b6b" text-anchor="middle">3s</text>
 <text x="20" y="98" font-size="12" fill="#1a1a1a">planner</text>
 <line x1="190" x2="950" y1="112.0" y2="112.0" stroke="#ececec"/>
 <text x="20" y="132" font-size="12" fill="#1a1a1a">s1  Cost comparison</text>
@@ -28,30 +28,30 @@
 <line x1="190" x2="950" y1="248.0" y2="248.0" stroke="#ececec"/>
 <text x="20" y="268" font-size="12" fill="#1a1a1a">synthesizer</text>
 <line x1="190" x2="950" y1="282.0" y2="282.0" stroke="#ececec"/>
-<rect x="190.3" y="85" width="83.0" height="20" rx="4" fill="#3a3a3a" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>planner plan : s1:Cost comparison, s2:Migration effort, s3:Operational risk (350 ms)</title></rect>
-<text x="196.3" y="99" font-size="10.5" fill="#ffffff">plan</text>
-<rect x="273.7" y="119" width="137.5" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s1: attempt 1, confidence 0.82 (580 ms)</title></rect>
-<text x="279.7" y="133" font-size="10.5" fill="#ffffff">ok</text>
-<rect x="273.9" y="153" width="168.3" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s2: attempt 1, confidence 0.82 (710 ms)</title></rect>
+<rect x="190.4" y="85" width="83.1" height="20" rx="4" fill="#3a3a3a" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>planner plan : s1:Cost comparison, s2:Migration effort, s3:Operational risk (350 ms)</title></rect>
+<text x="196.4" y="99" font-size="10.5" fill="#ffffff">plan</text>
+<rect x="273.8" y="119" width="137.7" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s1: attempt 1, confidence 0.82 (580 ms)</title></rect>
+<text x="279.8" y="133" font-size="10.5" fill="#ffffff">ok</text>
+<rect x="273.9" y="153" width="168.5" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s2: attempt 1, confidence 0.82 (710 ms)</title></rect>
 <text x="279.9" y="167" font-size="10.5" fill="#ffffff">ok</text>
-<rect x="274.0" y="187" width="199.1" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s3: attempt 1, confidence 0.90 (840 ms)</title></rect>
+<rect x="274.0" y="187" width="199.4" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s3: attempt 1, confidence 0.90 (840 ms)</title></rect>
 <text x="280.0" y="201" font-size="10.5" fill="#ffffff">ok</text>
-<line x1="516.3" x2="516.3" y1="117" y2="141" stroke="#0aac23" stroke-width="2"><title>judge accept s1: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
-<text x="521.3" y="133" font-size="10.5" fill="#1a1a1a">✓ llm</text>
-<line x1="516.6" x2="516.6" y1="151" y2="175" stroke="#0aac23" stroke-width="2"><title>judge accept s2: [llm] score 0.95. On topic and specific. (182 ms)</title></line>
-<text x="521.6" y="167" font-size="10.5" fill="#1a1a1a">✓ llm</text>
-<line x1="516.3" x2="516.3" y1="185" y2="209" stroke="#dc3c3d" stroke-width="2"><title>judge reject s3: [llm] score 0.35. Answer does not address &#x27;Operational risk&#x27;. Stay on the subtask. (180 ms)</title></line>
-<text x="521.3" y="201" font-size="10.5" fill="#1a1a1a">✕ llm</text>
-<line x1="564.1" x2="564.1" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : revise after round 1 (0 ms)</title></line>
-<text x="569.1" y="235" font-size="10.5" fill="#1a1a1a">revise</text>
-<rect x="564.3" y="187" width="199.2" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s3: attempt 1, confidence 0.82 (840 ms)</title></rect>
-<text x="570.3" y="201" font-size="10.5" fill="#ffffff">ok</text>
-<line x1="806.5" x2="806.5" y1="185" y2="209" stroke="#0aac23" stroke-width="2"><title>judge accept s3: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
-<text x="811.5" y="201" font-size="10.5" fill="#1a1a1a">✓ llm</text>
-<line x1="854.5" x2="854.5" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : accept after round 2 (0 ms)</title></line>
-<text x="859.5" y="235" font-size="10.5" fill="#1a1a1a">accept</text>
-<rect x="855.1" y="255" width="94.9" height="20" rx="4" fill="#3a3a3a" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>synthesizer complete : 0 gap(s) (400 ms)</title></rect>
-<text x="861.1" y="269" font-size="10.5" fill="#ffffff">complete</text>
+<line x1="516.7" x2="516.7" y1="117" y2="141" stroke="#0aac23" stroke-width="2"><title>judge accept s1: [llm] score 0.95. On topic and specific. (181 ms)</title></line>
+<text x="521.7" y="133" font-size="10.5" fill="#1a1a1a">✓ llm</text>
+<line x1="516.8" x2="516.8" y1="151" y2="175" stroke="#0aac23" stroke-width="2"><title>judge accept s2: [llm] score 0.95. On topic and specific. (181 ms)</title></line>
+<text x="521.8" y="167" font-size="10.5" fill="#1a1a1a">✓ llm</text>
+<line x1="516.8" x2="516.8" y1="185" y2="209" stroke="#dc3c3d" stroke-width="2"><title>judge reject s3: [llm] score 0.35. Answer does not address &#x27;Operational risk&#x27;. Stay on the subtask. (181 ms)</title></line>
+<text x="521.8" y="201" font-size="10.5" fill="#1a1a1a">✕ llm</text>
+<line x1="564.4" x2="564.4" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : revise after round 1 (0 ms)</title></line>
+<text x="569.4" y="235" font-size="10.5" fill="#1a1a1a">revise</text>
+<rect x="564.7" y="187" width="199.4" height="20" rx="4" fill="#0aac23" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>worker done s3: attempt 1, confidence 0.82 (840 ms)</title></rect>
+<text x="570.7" y="201" font-size="10.5" fill="#ffffff">ok</text>
+<line x1="807.2" x2="807.2" y1="185" y2="209" stroke="#0aac23" stroke-width="2"><title>judge accept s3: [llm] score 0.95. On topic and specific. (180 ms)</title></line>
+<text x="812.2" y="201" font-size="10.5" fill="#1a1a1a">✓ llm</text>
+<line x1="854.8" x2="854.8" y1="219" y2="243" stroke="#1a1a1a" stroke-width="2"><title>judge verdict : accept after round 2 (0 ms)</title></line>
+<text x="859.8" y="235" font-size="10.5" fill="#1a1a1a">accept</text>
+<rect x="855.0" y="255" width="95.0" height="20" rx="4" fill="#3a3a3a" fill-opacity="0.9" stroke="#ffffff" stroke-width="2"><title>synthesizer complete : 0 gap(s) (400 ms)</title></rect>
+<text x="861.0" y="269" font-size="10.5" fill="#ffffff">complete</text>
 <rect x="190" y="332" width="10" height="10" rx="2" fill="#0aac23"/>
 <text x="204" y="341" font-size="10.5" fill="#6b6b6b">model call ok / accepted</text>
 <rect x="370" y="332" width="10" height="10" rx="2" fill="#dc3c3d"/>

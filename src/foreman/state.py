@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import operator
 import time
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, TypeAlias, TypedDict
 
 from pydantic import BaseModel
 
@@ -42,6 +42,10 @@ class Event(BaseModel):
         return cls(t=start, dur=time.time() - start, node=node, kind=kind, subtask=subtask, detail=detail)
 
 
+# What a node returns: a partial state update.
+Update: TypeAlias = dict[str, Any]
+
+
 class PipelineState(TypedDict, total=False):
     task: str
     plan: list[Subtask]
@@ -59,6 +63,8 @@ class PipelineState(TypedDict, total=False):
     gaps: list[str]
     # rounds granted by a human after the automatic budget ran out
     extra_rounds: int
+    # why the run stopped early, when it did (e.g. a budget)
+    stop_reason: str
     trace: Annotated[list[Event], operator.add]
 
 

@@ -8,10 +8,15 @@ come back from the same call.
 from __future__ import annotations
 
 import os
+from typing import TypeVar
+
+from pydantic import BaseModel
 
 from .. import prompts
 from ..llm import Meter, TransientLLMError
-from ..models import Coverage, LLMReview, Plan, WorkerOutput
+from ..models import Coverage, LLMReview, Plan, Subtask, WorkerOutput, WorkerResult
+
+M = TypeVar("M", bound=BaseModel)
 
 
 class AnthropicLLM:
@@ -27,7 +32,7 @@ class AnthropicLLM:
         self._chat = ChatAnthropic(model=self.model, max_retries=0, timeout=60)
         self.meter = meter or Meter()
 
-    def _structured(self, role: str, schema, prompt: str):
+    def _structured(self, role: str, schema: type[M], prompt: str) -> M:
         with self.meter.measure(role) as m:
             try:
                 res = self._chat.with_structured_output(schema, method="json_schema", include_raw=True).invoke(prompt)
@@ -39,14 +44,16 @@ class AnthropicLLM:
             m.tokens(usage.get("input_tokens", 0), usage.get("output_tokens", 0))
             if res.get("parsing_error"):
                 raise ValueError(f"{role} returned output that does not match {schema.__name__}")
-            return res["parsed"]
+            parsed = res["parsed"]
+            assert isinstance(parsed, schema)
+            return parsed
 
-    def plan(self, task, existing, missing):
+    def plan(self, task: str, existing: list[Subtask], missing: list[str]) -> Plan:
         return self._structured(
             "planner", Plan, prompts.PLANNER.format(task=task, extra=prompts.replan_extra(existing, missing))
         )
 
-    def work(self, task, subtask, feedback):
+    def work(self, task: str, subtask: Subtask, feedback: str | None) -> WorkerOutput:
         return self._structured(
             "worker",
             WorkerOutput,
@@ -58,7 +65,7 @@ class AnthropicLLM:
             ),
         )
 
-    def review(self, task, subtask, output):
+    def review(self, task: str, subtask: Subtask, output: WorkerOutput) -> LLMReview:
         return self._structured(
             "judge",
             LLMReview,
@@ -70,17 +77,25 @@ class AnthropicLLM:
             ),
         )
 
-    def coverage(self, task, plan, results):
+    def audit(self, task: str, subtask: Subtask, output: WorkerOutput) -> LLMReview:
+        return self._structured(
+            "audit",
+            LLMReview,
+            prompts.AUDIT.format(
+                task=task, title=subtask.title, instructions=subtask.instructions, answer=output.model_dump_json()
+            ),
+        )
+
+    def coverage(self, task: str, plan: list[Subtask], results: dict[str, WorkerResult]) -> Coverage:
         return self._structured(
             "coverage", Coverage, prompts.COVERAGE.format(task=task, titles=", ".join(s.title for s in plan))
         )
 
-    def synthesize(self, task, plan, results, gaps):  # pragma: no cover - network dependent
-        body = "\n".join(
-            f"- {s.title}: {results[s.id].output.model_dump_json()}"
-            for s in plan
-            if s.id in results and results[s.id].status == "ok" and s.title not in gaps
-        )
+    def synthesize(  # pragma: no cover - network dependent
+        self, task: str, plan: list[Subtask], results: dict[str, WorkerResult], gaps: list[str]
+    ) -> str:
+        accepted = [(s.title, r.output) for s in plan if (r := results.get(s.id)) and r.output and s.title not in gaps]
+        body = "\n".join(f"- {title}: {out.model_dump_json()}" for title, out in accepted)
         with self.meter.measure("synthesizer") as m:
             try:
                 msg = self._chat.invoke(prompts.SYNTH.format(task=task, results=body, gaps=", ".join(gaps) or "none"))
@@ -90,7 +105,8 @@ class AnthropicLLM:
                 raise
             usage = msg.usage_metadata or {}
             m.tokens(usage.get("input_tokens", 0), usage.get("output_tokens", 0))
-        return msg.content if isinstance(msg.content, str) else str(msg.content)
+        content = msg.content
+        return content if isinstance(content, str) else str(content)
 
 
 def _is_transient(e: Exception) -> bool:  # pragma: no cover

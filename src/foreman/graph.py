@@ -24,16 +24,19 @@ from __future__ import annotations
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from typing import cast
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import RetryPolicy, Send, interrupt
 
 from . import rules
 from .llm import LLM, TransientLLMError
 from .models import HumanDecision, Review, Subtask, WorkerResult
-from .state import Event, PipelineState, WorkerInput
+from .state import Event, PipelineState, Update, WorkerInput
 
 
 @dataclass
@@ -42,11 +45,26 @@ class PipelineConfig:
     worker_max_attempts: int = 3  # transient retries per worker per round
     backoff_base: float = 0.05  # seconds; doubles each attempt
     pass_score: float = 0.7  # judge LLM score needed to accept
+    audit_margin: float = 0.1  # scores in [pass, pass + margin) get a stricter second review; 0 disables
     max_subtasks: int = 6
     check_coverage: bool = True
     judge_enabled: bool = True  # False accepts any answer that arrives (benchmark baseline)
     human_review: bool = False  # interrupt for a human decision instead of giving up
+    max_model_calls: int | None = None  # hard budgets, checked between rounds
+    max_cost_usd: float | None = None
     rule_config: rules.RuleConfig = field(default_factory=rules.RuleConfig)
+
+
+def worst_case_calls(cfg: PipelineConfig) -> int:
+    """Upper bound on model calls for one run without human granted rounds.
+    Property tests check every generated run against it."""
+    r, k, a = cfg.max_rounds, cfg.max_subtasks, cfg.worker_max_attempts
+    workers = r * k * a
+    reviews = r * k  # first reviewer, at most once per subtask per round
+    audits = r * k if cfg.audit_margin > 0 else 0
+    coverage = max(r - 1, 0)
+    planner = r  # initial plan plus at most one replan per remaining round
+    return workers + reviews + audits + coverage + planner + 1  # + synthesizer
 
 
 # Types that live in checkpoints. LangGraph's serializer wants them allowlisted.
@@ -59,7 +77,7 @@ def serializer() -> JsonPlusSerializer:
     return JsonPlusSerializer(allowed_msgpack_modules=_CHECKPOINT_TYPES)
 
 
-def make_checkpointer(path: str | None = None):
+def make_checkpointer(path: str | None = None) -> BaseCheckpointSaver[str]:
     """In memory by default. With a path, a SQLite file that survives restarts
     (needs `pip install -e '.[durable]'`)."""
     if path is None:
@@ -68,14 +86,17 @@ def make_checkpointer(path: str | None = None):
 
     from langgraph.checkpoint.sqlite import SqliteSaver
 
-    return SqliteSaver(sqlite3.connect(path, check_same_thread=False), serde=serializer())
+    saver: BaseCheckpointSaver[str] = SqliteSaver(sqlite3.connect(path, check_same_thread=False), serde=serializer())
+    return saver
 
 
 def initial_state(task: str) -> PipelineState:
     return {"task": task, "trace": [Event.now("pipeline", "start", detail=task)]}
 
 
-def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
+def build_graph(
+    llm: LLM, cfg: PipelineConfig | None = None, checkpointer: BaseCheckpointSaver[str] | None = None
+) -> CompiledStateGraph[PipelineState, None, PipelineState, PipelineState]:
     cfg = cfg or PipelineConfig()
     if cfg.human_review and checkpointer is None:
         checkpointer = make_checkpointer()  # interrupts need somewhere to park the run
@@ -86,11 +107,11 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
         retry_on=TransientLLMError,
     )
 
-    def budget(state: PipelineState) -> int:
+    def round_limit(state: PipelineState) -> int:
         return cfg.max_rounds + state.get("extra_rounds", 0)
 
     # Planner
-    def planner(state: PipelineState) -> dict:
+    def planner(state: PipelineState) -> Update:
         t0 = time.time()
         existing: list[Subtask] = state.get("plan", [])
         missing = state.get("missing", [])
@@ -129,21 +150,21 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
         ]
 
     # Worker
-    def worker(inp: WorkerInput) -> dict:
-        st, rnd = inp["subtask"], inp["round"]
+    def worker(state: WorkerInput) -> Update:
+        st, rnd = state["subtask"], state["round"]
         events = [
             Event.now(
                 "worker",
                 "start",
                 st.id,
-                f"round {rnd}" + (", with judge feedback" if inp["feedback"] else ""),
+                f"round {rnd}" + (", with judge feedback" if state["feedback"] else ""),
             )
         ]
         last_error, attempt = "", 0
         for attempt in range(1, cfg.worker_max_attempts + 1):
             t0 = time.time()
             try:
-                out = llm.work(inp["task"], st, inp["feedback"])
+                out = llm.work(state["task"], st, state["feedback"])
             except TransientLLMError as e:
                 last_error = str(e)
                 if attempt < cfg.worker_max_attempts:
@@ -168,12 +189,22 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
         result = WorkerResult(subtask_id=st.id, status="failed", error=last_error, attempts=attempt, round=rnd)
         return {"results": {st.id: result}, "trace": events}
 
+    def over_budget() -> str | None:
+        used = llm.meter.total()
+        if cfg.max_model_calls is not None and used.calls >= cfg.max_model_calls:
+            return f"budget: {used.calls} of {cfg.max_model_calls} model calls used"
+        if cfg.max_cost_usd is not None and (cost := llm.meter.cost(used)) >= cfg.max_cost_usd:
+            return f"budget: ${cost:.4f} of ${cfg.max_cost_usd:.4f} spent"
+        return None
+
     # Judge
     def review_one(task: str, s: Subtask, r: WorkerResult) -> tuple[Review, Event]:
         t0 = time.time()
         if r.status == "failed":
             rev = Review(subtask_id=s.id, passed=False, score=0.0, feedback=f"Worker failed: {r.error}")
             layer = "worker"
+        elif r.output is None:  # unreachable: ok results always carry output; keeps the type checker honest
+            raise AssertionError(f"result {s.id} is ok but has no output")
         elif not cfg.judge_enabled:
             rev = Review(subtask_id=s.id, passed=True, score=1.0, feedback="Judge disabled.")
             layer = "off"
@@ -188,12 +219,18 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
             layer = "rules"
         else:
             lr = llm.review(task, s, r.output)
-            rev = Review(subtask_id=s.id, passed=lr.score >= cfg.pass_score, score=lr.score, feedback=lr.feedback)
             layer = "llm"
+            if cfg.pass_score <= lr.score < cfg.pass_score + cfg.audit_margin:
+                # a narrow pass is where a lenient reviewer is most often wrong: ask a stricter one
+                audit = llm.audit(task, s, r.output)
+                layer = "audit"
+                if audit.score < lr.score:
+                    lr = audit
+            rev = Review(subtask_id=s.id, passed=lr.score >= cfg.pass_score, score=lr.score, feedback=lr.feedback)
         kind = "accept" if rev.passed else "reject"
         return rev, Event.span("judge", kind, t0, s.id, f"[{layer}] score {rev.score:.2f}. {rev.feedback}")
 
-    def judge(state: PipelineState) -> dict:
+    def judge(state: PipelineState) -> Update:
         plan, results, rnd = state["plan"], state["results"], state["round"]
         reviews: dict[str, Review] = dict(state.get("reviews", {}))
         todo = [
@@ -210,30 +247,35 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
 
         rejected = [s.id for s in plan if not (s.id in reviews and reviews[s.id].passed)]
         missing: list[str] = []
-        if cfg.check_coverage and cfg.judge_enabled and rnd < budget(state) and len(plan) < cfg.max_subtasks:
+        if cfg.check_coverage and cfg.judge_enabled and rnd < round_limit(state) and len(plan) < cfg.max_subtasks:
             t0 = time.time()
             missing = llm.coverage(state["task"], plan, results).missing_aspects
             if missing:
                 events.append(Event.span("judge", "gap", t0, detail="plan misses: " + ", ".join(missing)))
 
         by_id = {s.id: s.title for s in plan}
-        update: dict = {
+        update: Update = {
             "reviews": reviews,
             "pending": rejected,
             "missing": missing,
             "feedback": {i: reviews[i].feedback for i in rejected},
         }
+        over = over_budget()
         if not rejected and not missing:
             update.update(verdict="accept", gaps=[])
-        elif rnd >= budget(state):
+        elif over:
+            # a budget is a hard limit: no more rounds and no escalation, ship what is verified
+            update.update(verdict="give_up", gaps=[by_id[i] for i in rejected] + missing, stop_reason=over)
+        elif rnd >= round_limit(state):
             update["verdict"] = "escalate" if cfg.human_review else "give_up"
             update["gaps"] = [by_id[i] for i in rejected] + missing
         else:
             update.update(verdict="replan" if missing else "revise", round=rnd + 1)
-        events.append(Event.now("judge", "verdict", detail=f"{update['verdict']} after round {rnd}"))
+        why = f" ({update['stop_reason']})" if update.get("stop_reason") else ""
+        events.append(Event.now("judge", "verdict", detail=f"{update['verdict']} after round {rnd}{why}"))
         return {**update, "trace": events}
 
-    def route_after_judge(state: PipelineState):
+    def route_after_judge(state: PipelineState) -> str | list[Send]:
         v = state["verdict"]
         if v in ("accept", "give_up"):
             return "synthesizer"
@@ -244,7 +286,7 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
         return dispatch(state)  # revise: re-send only the rejected subtasks
 
     # Human in the loop
-    def human_review(state: PipelineState) -> dict:
+    def human_review(state: PipelineState) -> Update:
         # interrupt() parks the run in the checkpointer and surfaces this payload.
         # The node re-executes from the top on resume, so nothing before it may
         # have side effects. It only reads state.
@@ -269,11 +311,11 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
             }
         return {"verdict": "give_up", "trace": [Event.now("human", "accept_partial", detail=detail)]}
 
-    def route_after_human(state: PipelineState):
+    def route_after_human(state: PipelineState) -> str | list[Send]:
         return "synthesizer" if state["verdict"] == "give_up" else dispatch(state)
 
     # Synthesizer
-    def synthesizer(state: PipelineState) -> dict:
+    def synthesizer(state: PipelineState) -> Update:
         t0 = time.time()
         gaps = state.get("gaps", [])
         reviews = state.get("reviews", {})
@@ -286,7 +328,7 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
     g = StateGraph(PipelineState)
     g.add_node("planner", planner, retry_policy=coordinator_retry)
     # no RetryPolicy on purpose: the worker owns its retries so a dead worker degrades instead of crashing
-    g.add_node("worker", worker)
+    g.add_node("worker", worker, input_schema=WorkerInput)
     g.add_node("judge", judge, retry_policy=coordinator_retry)
     g.add_node("human_review", human_review)
     g.add_node("synthesizer", synthesizer, retry_policy=coordinator_retry)
@@ -301,8 +343,14 @@ def build_graph(llm: LLM, cfg: PipelineConfig | None = None, checkpointer=None):
 
 
 def run(
-    task: str, llm: LLM, cfg: PipelineConfig | None = None, *, checkpointer=None, thread_id: str = "run"
+    task: str,
+    llm: LLM,
+    cfg: PipelineConfig | None = None,
+    *,
+    checkpointer: BaseCheckpointSaver[str] | None = None,
+    thread_id: str = "run",
 ) -> PipelineState:
     """One shot, blocking run. For streaming, resume and human review use `foreman.runner.Execution`."""
     graph = build_graph(llm, cfg, checkpointer)
-    return graph.invoke(initial_state(task), {"recursion_limit": 100, "configurable": {"thread_id": thread_id}})
+    out = graph.invoke(initial_state(task), {"recursion_limit": 100, "configurable": {"thread_id": thread_id}})
+    return cast(PipelineState, out)

@@ -18,7 +18,7 @@ GOOD, CRITICAL, WAIT, COORD = "#0aac23", "#dc3c3d", "#d9d9d9", "#3a3a3a"
 FONT = 'font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif"'
 
 
-def collect(name: str, latency_scale: float = 1.0) -> tuple[list[Event], dict]:
+def collect(name: str, latency_scale: float = 1.0) -> tuple[list[Event], dict[str, str]]:
     events: list[Event] = []
     played = play(SCENARIOS[name], events.append, latency_scale=latency_scale)
     seen, unique = set(), []

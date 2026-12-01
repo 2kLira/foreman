@@ -8,6 +8,7 @@ easy to compare side by side.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from .graph import PipelineConfig
 from .llm import Usage
@@ -57,7 +58,7 @@ class Played:
     state: PipelineState
     llm: ScriptedLLM
     crashed: bool = False
-    asked: list[dict] = field(default_factory=list)
+    asked: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def usage(self) -> dict[str, Usage]:
@@ -71,9 +72,9 @@ def play(sc: Scenario, on_event: OnEvent | None = None, latency_scale: float = 0
     if latency_scale:  # make backoff visible next to simulated latency
         cfg = PipelineConfig(**{**cfg.__dict__, "backoff_base": 0.1 * latency_scale})
     answers = iter(sc.decisions)
-    asked: list[dict] = []
+    asked: list[dict[str, Any]] = []
 
-    def decide(payload: dict) -> HumanDecision:
+    def decide(payload: dict[str, Any]) -> HumanDecision:
         asked.append(payload)
         return next(answers, HumanDecision(action="accept_partial", note="no more retries"))
 
@@ -160,6 +161,18 @@ SCENARIOS: dict[str, Scenario] = {
             behaviors={"s2": ["timeout"] * 9 + ["ok"]},
             config=PipelineConfig(human_review=True),
             decisions=[HumanDecision(action="retry", note="Provider status page says the outage is resolved.")],
+        ),
+        Scenario(
+            name="over_budget",
+            title="The same chaos, on a hard budget",
+            story="The chaos scenario again, but the run may use at most 8 model calls. Round 1 spends exactly "
+            "that. The judge sees the budget is gone, skips the repair round it would normally start, and the "
+            "synthesizer (always allowed, so the caller gets an answer) ships the one verified part with every gap "
+            "named.",
+            expect="1 round, 8 calls plus the final synthesis, verdict give_up with the budget as the stated reason.",
+            behaviors={"s1": ["timeout", "ok"], "s2": ["sloppy", "ok"], "s3": ["off_topic", "ok"]},
+            coverage_gaps=[["compliance and data residency"], []],
+            config=PipelineConfig(max_model_calls=8),
         ),
         Scenario(
             name="chaos",

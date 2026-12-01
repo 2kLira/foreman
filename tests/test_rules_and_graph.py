@@ -150,13 +150,15 @@ def test_random_faults_are_reproducible():
     assert a["verdict"] == b["verdict"] and a["final"] == b["final"]
 
 
-def test_benchmark_judge_eliminates_most_silent_failures():
+def test_benchmark_judge_and_audit_remove_silent_failures():
     from foreman.bench import CONFIGS, measure
 
-    naive = measure(CONFIGS["retry only"], 0.3, runs=40)
-    full = measure(CONFIGS["retry + judge loop (default)"], 0.3, runs=40)
-    assert full.wrong < naive.wrong / 2
-    assert full.correct > naive.correct
+    no_judge = measure(CONFIGS["retry only"], 0.3, runs=40)
+    loop = measure(CONFIGS["judge loop"], 0.3, runs=40)
+    audited = measure(CONFIGS["judge loop + audit (default)"], 0.3, runs=40)
+    assert loop.wrong < no_judge.wrong / 2
+    assert audited.wrong == 0 < loop.wrong  # the audit closes exactly the gap the plain judge leaves
+    assert audited.correct >= loop.correct
 
 
 def test_timeline_renders_valid_svg():

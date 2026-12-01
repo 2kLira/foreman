@@ -13,13 +13,14 @@ from __future__ import annotations
 import os
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Protocol
 
 from .models import Coverage, LLMReview, Plan, Subtask, WorkerOutput, WorkerResult
 
-ROLES = ("planner", "worker", "judge", "coverage", "synthesizer")
+ROLES = ("planner", "worker", "judge", "audit", "coverage", "synthesizer")
 
 
 class TransientLLMError(RuntimeError):
@@ -34,6 +35,10 @@ class LLM(Protocol):
     def work(self, task: str, subtask: Subtask, feedback: str | None) -> WorkerOutput: ...
 
     def review(self, task: str, subtask: Subtask, output: WorkerOutput) -> LLMReview: ...
+
+    def audit(self, task: str, subtask: Subtask, output: WorkerOutput) -> LLMReview:
+        """Stricter second opinion, only called for narrow passes."""
+        ...
 
     def coverage(self, task: str, plan: list[Subtask], results: dict[str, WorkerResult]) -> Coverage: ...
 
@@ -81,7 +86,7 @@ class Meter:
         self._lock = threading.Lock()
 
     @contextmanager
-    def measure(self, role: str):
+    def measure(self, role: str) -> Iterator[_Call]:
         call, start, ok = _Call(), time.perf_counter(), False
         try:
             yield call

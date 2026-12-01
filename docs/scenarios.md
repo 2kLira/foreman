@@ -27,6 +27,7 @@ All scenarios share one task and one initial plan; only the injected failure cha
 | [degraded](#degraded) | give_up | 3 | 3 | 5 | 17 | gap: Migration effort |
 | [crash_resume](#crash_resume) | accept | 1 | 3 | 3 | 10 | crashed and resumed |
 | [human_review](#human_review) | accept | 4 | 3 | 6 | 19 | asked a human 1x |
+| [over_budget](#over_budget) | give_up | 1 | 3 | 3 | 9 | gap: Migration effort, Operational risk, compliance and data residency |
 | [chaos](#chaos) | accept | 2 | 4 | 6 | 17 |  |
 
 ## happy_path
@@ -40,18 +41,18 @@ The baseline. The three workers start together: they are dispatched with `Send` 
 Run it: `foreman demo happy_path`
 
 ```text
-    5  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
-    7  worker      start          s1  round 1
-    7  worker      done           s1  attempt 1, confidence 0.82
-    8  worker      start          s2  round 1
-    8  worker      done           s2  attempt 1, confidence 0.82
-    8  worker      start          s3  round 1
-    8  worker      done           s3  attempt 1, confidence 0.82
-   14  judge       accept         s1  [llm] score 0.95. On topic and specific.
-   14  judge       accept         s3  [llm] score 0.95. On topic and specific.
-   14  judge       accept         s2  [llm] score 0.95. On topic and specific.
-   15  judge       verdict            accept after round 1
-   15  synthesizer complete           0 gap(s)
+    4  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
+    5  worker      start          s1  round 1
+    5  worker      done           s1  attempt 1, confidence 0.82
+    6  worker      start          s2  round 1
+    6  worker      done           s2  attempt 1, confidence 0.82
+    6  worker      start          s3  round 1
+    6  worker      done           s3  attempt 1, confidence 0.82
+    7  judge       accept         s1  [llm] score 0.95. On topic and specific.
+    7  judge       accept         s3  [llm] score 0.95. On topic and specific.
+    7  judge       accept         s2  [llm] score 0.95. On topic and specific.
+    8  judge       verdict            accept after round 1
+    8  synthesizer complete           0 gap(s)
 ```
 
 Model usage (simulated tokens):
@@ -88,22 +89,22 @@ The retry is invisible to the judge. s1 and s3 finish while s2 fails, waits, fai
 Run it: `foreman demo transient_retry`
 
 ```text
-    3  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
-    4  worker      start          s1  round 1
-    4  worker      done           s1  attempt 1, confidence 0.82
-    5  worker      start          s2  round 1
-    5  worker      retry          s2  attempt 1 failed (upstream timeout (call #1))
-    5  worker      backoff        s2  before attempt 2
-    5  worker      start          s3  round 1
-    5  worker      done           s3  attempt 1, confidence 0.82
-   55  worker      retry          s2  attempt 2 failed (upstream timeout (call #2))
-   55  worker      backoff        s2  before attempt 3
-  156  worker      done           s2  attempt 3, confidence 0.82
-  157  judge       accept         s1  [llm] score 0.95. On topic and specific.
-  158  judge       accept         s2  [llm] score 0.95. On topic and specific.
-  158  judge       accept         s3  [llm] score 0.95. On topic and specific.
-  158  judge       verdict            accept after round 1
-  159  synthesizer complete           0 gap(s)
+    2  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
+    3  worker      start          s1  round 1
+    3  worker      done           s1  attempt 1, confidence 0.82
+    3  worker      start          s2  round 1
+    3  worker      retry          s2  attempt 1 failed (upstream timeout (call #1))
+    3  worker      backoff        s2  before attempt 2
+    4  worker      start          s3  round 1
+    4  worker      done           s3  attempt 1, confidence 0.82
+   54  worker      retry          s2  attempt 2 failed (upstream timeout (call #2))
+   54  worker      backoff        s2  before attempt 3
+  154  worker      done           s2  attempt 3, confidence 0.82
+  156  judge       accept         s1  [llm] score 0.95. On topic and specific.
+  156  judge       accept         s2  [llm] score 0.95. On topic and specific.
+  156  judge       accept         s3  [llm] score 0.95. On topic and specific.
+  157  judge       verdict            accept after round 1
+  158  synthesizer complete           0 gap(s)
 ```
 
 Model usage (simulated tokens):
@@ -143,19 +144,19 @@ Run it: `foreman demo judge_rejects`
     2  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
     3  worker      start          s1  round 1
     3  worker      done           s1  attempt 1, confidence 0.82
-    4  worker      start          s2  round 1
-    4  worker      done           s2  attempt 1, confidence 0.30
     4  worker      start          s3  round 1
     4  worker      done           s3  attempt 1, confidence 0.82
-    5  judge       accept         s1  [llm] score 0.95. On topic and specific.
-    5  judge       accept         s3  [llm] score 0.95. On topic and specific.
-    5  judge       reject         s2  [rules] score 0.00. Fix before resubmitting: summary too short (17 chars, need 120); summary contains placeholder text; needs at least 2 key points, got 0; no sources cited; confidence 0.30 below 0.6.
+    4  worker      start          s2  round 1
+    4  worker      done           s2  attempt 1, confidence 0.30
+    6  judge       accept         s1  [llm] score 0.95. On topic and specific.
+    6  judge       reject         s2  [rules] score 0.00. Fix before resubmitting: summary too short (17 chars, need 120); summary contains placeholder text; needs at least 2 key points, got 0; no sources cited; confidence 0.30 below 0.6.
+    6  judge       accept         s3  [llm] score 0.95. On topic and specific.
     6  judge       verdict            revise after round 1
-    6  worker      start          s2  round 2, with judge feedback
-    6  worker      done           s2  attempt 1, confidence 0.82
-    8  judge       accept         s2  [llm] score 0.95. On topic and specific.
+    7  worker      start          s2  round 2, with judge feedback
+    7  worker      done           s2  attempt 1, confidence 0.82
+    7  judge       accept         s2  [llm] score 0.95. On topic and specific.
     8  judge       verdict            accept after round 2
-    9  synthesizer complete           0 gap(s)
+    8  synthesizer complete           0 gap(s)
 ```
 
 Model usage (simulated tokens):
@@ -192,22 +193,22 @@ This answer is long, confident and cites a source, so every hard rule passes. It
 Run it: `foreman demo off_topic`
 
 ```text
-    3  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
-    3  worker      start          s1  round 1
-    3  worker      done           s1  attempt 1, confidence 0.82
-    4  worker      start          s2  round 1
-    4  worker      done           s2  attempt 1, confidence 0.82
-    5  worker      start          s3  round 1
-    5  worker      done           s3  attempt 1, confidence 0.90
-    5  judge       accept         s1  [llm] score 0.95. On topic and specific.
-    6  judge       reject         s3  [llm] score 0.35. Answer does not address 'Operational risk'. Stay on the subtask.
-    6  judge       accept         s2  [llm] score 0.95. On topic and specific.
-    7  judge       verdict            revise after round 1
-    7  worker      start          s3  round 2, with judge feedback
-    7  worker      done           s3  attempt 1, confidence 0.82
-    9  judge       accept         s3  [llm] score 0.95. On topic and specific.
-    9  judge       verdict            accept after round 2
-   10  synthesizer complete           0 gap(s)
+    2  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
+    4  worker      start          s1  round 1
+    4  worker      done           s1  attempt 1, confidence 0.82
+    6  worker      start          s2  round 1
+    6  worker      done           s2  attempt 1, confidence 0.82
+    6  worker      start          s3  round 1
+    6  worker      done           s3  attempt 1, confidence 0.90
+    7  judge       accept         s1  [llm] score 0.95. On topic and specific.
+    8  judge       reject         s3  [llm] score 0.35. Answer does not address 'Operational risk'. Stay on the subtask.
+    8  judge       accept         s2  [llm] score 0.95. On topic and specific.
+    8  judge       verdict            revise after round 1
+    9  worker      start          s3  round 2, with judge feedback
+    9  worker      done           s3  attempt 1, confidence 0.82
+   10  judge       accept         s3  [llm] score 0.95. On topic and specific.
+   11  judge       verdict            accept after round 2
+   11  synthesizer complete           0 gap(s)
 ```
 
 Model usage (simulated tokens):
@@ -247,21 +248,21 @@ Run it: `foreman demo replan`
     2  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
     3  worker      start          s1  round 1
     3  worker      done           s1  attempt 1, confidence 0.82
-    3  worker      start          s2  round 1
-    3  worker      done           s2  attempt 1, confidence 0.82
+    4  worker      start          s2  round 1
+    4  worker      done           s2  attempt 1, confidence 0.82
     4  worker      start          s3  round 1
     4  worker      done           s3  attempt 1, confidence 0.82
-    5  judge       accept         s1  [llm] score 0.95. On topic and specific.
-    5  judge       accept         s3  [llm] score 0.95. On topic and specific.
-    5  judge       accept         s2  [llm] score 0.95. On topic and specific.
-    5  judge       gap                plan misses: compliance and data residency
-    5  judge       verdict            replan after round 1
-    6  planner     replan             s4:Compliance and data residency
-    7  worker      start          s4  round 2
-    7  worker      done           s4  attempt 1, confidence 0.82
-    8  judge       accept         s4  [llm] score 0.95. On topic and specific.
-    9  judge       verdict            accept after round 2
-   10  synthesizer complete           0 gap(s)
+    6  judge       accept         s1  [llm] score 0.95. On topic and specific.
+    6  judge       accept         s3  [llm] score 0.95. On topic and specific.
+    6  judge       accept         s2  [llm] score 0.95. On topic and specific.
+    6  judge       gap                plan misses: compliance and data residency
+    7  judge       verdict            replan after round 1
+    7  planner     replan             s4:Compliance and data residency
+    8  worker      start          s4  round 2
+    8  worker      done           s4  attempt 1, confidence 0.82
+   10  judge       accept         s4  [llm] score 0.95. On topic and specific.
+   11  judge       verdict            accept after round 2
+   11  synthesizer complete           0 gap(s)
 ```
 
 Model usage (simulated tokens):
@@ -305,32 +306,32 @@ Run it: `foreman demo degraded`
     4  worker      start          s2  round 1
     4  worker      retry          s2  attempt 1 failed (upstream timeout (call #1))
     4  worker      backoff        s2  before attempt 2
-    4  worker      start          s3  round 1
-    4  worker      done           s3  attempt 1, confidence 0.82
-   54  worker      retry          s2  attempt 2 failed (upstream timeout (call #2))
-   54  worker      backoff        s2  before attempt 3
-  154  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #3)
-  156  judge       accept         s1  [llm] score 0.95. On topic and specific.
-  156  judge       accept         s3  [llm] score 0.95. On topic and specific.
-  157  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #3)
-  157  judge       verdict            revise after round 1
-  158  worker      start          s2  round 2, with judge feedback
-  158  worker      retry          s2  attempt 1 failed (upstream timeout (call #4))
-  158  worker      backoff        s2  before attempt 2
-  208  worker      retry          s2  attempt 2 failed (upstream timeout (call #5))
-  208  worker      backoff        s2  before attempt 3
-  308  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #6)
-  310  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #6)
-  310  judge       verdict            revise after round 2
-  311  worker      start          s2  round 3, with judge feedback
-  311  worker      retry          s2  attempt 1 failed (upstream timeout (call #7))
-  311  worker      backoff        s2  before attempt 2
-  361  worker      retry          s2  attempt 2 failed (upstream timeout (call #8))
-  361  worker      backoff        s2  before attempt 3
-  461  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #9)
-  462  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #9)
-  465  judge       verdict            give_up after round 3
-  466  synthesizer partial            1 gap(s)
+    5  worker      start          s3  round 1
+    5  worker      done           s3  attempt 1, confidence 0.82
+   55  worker      retry          s2  attempt 2 failed (upstream timeout (call #2))
+   55  worker      backoff        s2  before attempt 3
+  155  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #3)
+  160  judge       accept         s1  [llm] score 0.95. On topic and specific.
+  161  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #3)
+  161  judge       accept         s3  [llm] score 0.95. On topic and specific.
+  161  judge       verdict            revise after round 1
+  162  worker      start          s2  round 2, with judge feedback
+  162  worker      retry          s2  attempt 1 failed (upstream timeout (call #4))
+  162  worker      backoff        s2  before attempt 2
+  212  worker      retry          s2  attempt 2 failed (upstream timeout (call #5))
+  212  worker      backoff        s2  before attempt 3
+  313  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #6)
+  318  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #6)
+  318  judge       verdict            revise after round 2
+  319  worker      start          s2  round 3, with judge feedback
+  319  worker      retry          s2  attempt 1 failed (upstream timeout (call #7))
+  319  worker      backoff        s2  before attempt 2
+  369  worker      retry          s2  attempt 2 failed (upstream timeout (call #8))
+  369  worker      backoff        s2  before attempt 3
+  470  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #9)
+  472  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #9)
+  472  judge       verdict            give_up after round 3
+  475  synthesizer partial            1 gap(s)
 ```
 
 Model usage (simulated tokens):
@@ -366,18 +367,18 @@ The process is killed while s3 is still running. A fresh `Execution` on the same
 Run it: `foreman demo crash_resume`
 
 ```text
-    2  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
-    3  worker      start          s1  round 1
-    3  worker      done           s1  attempt 1, confidence 0.82
-    4  worker      start          s2  round 1
-    4  worker      done           s2  attempt 1, confidence 0.82
-   56  pipeline    crash              process killed while s3 was running
-   63  pipeline    resume             thread fda54b89 from last checkpoint
-   64  worker      start          s3  round 1
-   64  worker      done           s3  attempt 1, confidence 0.82
-   65  judge       accept         s1  [llm] score 0.95. On topic and specific.
-   66  judge       accept         s3  [llm] score 0.95. On topic and specific.
+    1  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
+    2  worker      start          s1  round 1
+    2  worker      done           s1  attempt 1, confidence 0.82
+    3  worker      start          s2  round 1
+    3  worker      done           s2  attempt 1, confidence 0.82
+   55  pipeline    crash              process killed while s3 was running
+   64  pipeline    resume             thread 27d0f31f from last checkpoint
+   65  worker      start          s3  round 1
+   65  worker      done           s3  attempt 1, confidence 0.82
+   66  judge       accept         s1  [llm] score 0.95. On topic and specific.
    67  judge       accept         s2  [llm] score 0.95. On topic and specific.
+   67  judge       accept         s3  [llm] score 0.95. On topic and specific.
    67  judge       verdict            accept after round 1
    68  synthesizer complete           0 gap(s)
 ```
@@ -419,40 +420,40 @@ Run it: `foreman demo human_review`
     2  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
     3  worker      start          s1  round 1
     3  worker      done           s1  attempt 1, confidence 0.82
-    4  worker      start          s2  round 1
-    4  worker      retry          s2  attempt 1 failed (upstream timeout (call #1))
-    4  worker      backoff        s2  before attempt 2
-    4  worker      start          s3  round 1
-    4  worker      done           s3  attempt 1, confidence 0.82
-   54  worker      retry          s2  attempt 2 failed (upstream timeout (call #2))
-   54  worker      backoff        s2  before attempt 3
-  154  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #3)
-  156  judge       accept         s1  [llm] score 0.95. On topic and specific.
-  156  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #3)
+    5  worker      start          s2  round 1
+    5  worker      retry          s2  attempt 1 failed (upstream timeout (call #1))
+    5  worker      backoff        s2  before attempt 2
+    5  worker      start          s3  round 1
+    5  worker      done           s3  attempt 1, confidence 0.82
+   55  worker      retry          s2  attempt 2 failed (upstream timeout (call #2))
+   55  worker      backoff        s2  before attempt 3
+  155  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #3)
+  157  judge       accept         s1  [llm] score 0.95. On topic and specific.
+  157  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #3)
   157  judge       accept         s3  [llm] score 0.95. On topic and specific.
-  157  judge       verdict            revise after round 1
+  158  judge       verdict            revise after round 1
   158  worker      start          s2  round 2, with judge feedback
   158  worker      retry          s2  attempt 1 failed (upstream timeout (call #4))
   158  worker      backoff        s2  before attempt 2
   208  worker      retry          s2  attempt 2 failed (upstream timeout (call #5))
-  208  worker      backoff        s2  before attempt 3
-  308  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #6)
-  310  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #6)
-  310  judge       verdict            revise after round 2
-  311  worker      start          s2  round 3, with judge feedback
-  311  worker      retry          s2  attempt 1 failed (upstream timeout (call #7))
-  311  worker      backoff        s2  before attempt 2
-  361  worker      retry          s2  attempt 2 failed (upstream timeout (call #8))
-  361  worker      backoff        s2  before attempt 3
-  461  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #9)
-  463  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #9)
-  463  judge       verdict            escalate after round 3
-  466  human       retry              Provider status page says the outage is resolved.
-  467  worker      start          s2  round 4, with judge feedback
-  467  worker      done           s2  attempt 1, confidence 0.82
-  468  judge       accept         s2  [llm] score 0.95. On topic and specific.
-  468  judge       verdict            accept after round 4
-  469  synthesizer complete           0 gap(s)
+  209  worker      backoff        s2  before attempt 3
+  309  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #6)
+  311  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #6)
+  311  judge       verdict            revise after round 2
+  312  worker      start          s2  round 3, with judge feedback
+  312  worker      retry          s2  attempt 1 failed (upstream timeout (call #7))
+  312  worker      backoff        s2  before attempt 2
+  362  worker      retry          s2  attempt 2 failed (upstream timeout (call #8))
+  362  worker      backoff        s2  before attempt 3
+  462  worker      exhausted      s2  3 attempts, last error: upstream timeout (call #9)
+  465  judge       reject         s2  [worker] score 0.00. Worker failed: upstream timeout (call #9)
+  465  judge       verdict            escalate after round 3
+  470  human       retry              Provider status page says the outage is resolved.
+  471  worker      start          s2  round 4, with judge feedback
+  471  worker      done           s2  attempt 1, confidence 0.82
+  472  judge       accept         s2  [llm] score 0.95. On topic and specific.
+  473  judge       verdict            accept after round 4
+  474  synthesizer complete           0 gap(s)
 ```
 
 Model usage (simulated tokens):
@@ -478,6 +479,55 @@ Answer to: Should a 12 person startup move its backend from Heroku to AWS, Fly.i
 Recommendation: proceed with a phased migration, revalidating costs before committing.
 ```
 
+## over_budget
+
+**The same chaos, on a hard budget.** The chaos scenario again, but the run may use at most 8 model calls. Round 1 spends exactly that. The judge sees the budget is gone, skips the repair round it would normally start, and the synthesizer (always allowed, so the caller gets an answer) ships the one verified part with every gap named.
+
+Budgets are checked between rounds, so a round in flight always finishes and nothing is cut off mid call. Once the limit is reached the judge gives up instead of starting the repair round, and the stated reason travels with the result (`stop_reason`). The synthesizer still runs so the caller gets an answer; that last call is the only one past the limit.
+
+![over_budget timeline](img/timeline-over_budget.svg)
+
+Run it: `foreman demo over_budget`
+
+```text
+    2  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
+    3  worker      start          s1  round 1
+    3  worker      retry          s1  attempt 1 failed (upstream timeout (call #1))
+    3  worker      backoff        s1  before attempt 2
+    3  worker      start          s2  round 1
+    3  worker      done           s2  attempt 1, confidence 0.30
+    4  worker      start          s3  round 1
+    4  worker      done           s3  attempt 1, confidence 0.90
+   53  worker      done           s1  attempt 2, confidence 0.82
+   55  judge       accept         s1  [llm] score 0.95. On topic and specific.
+   55  judge       reject         s3  [llm] score 0.35. Answer does not address 'Operational risk'. Stay on the subtask.
+   55  judge       reject         s2  [rules] score 0.00. Fix before resubmitting: summary too short (17 chars, need 120); summary contains placeholder text; needs at least 2 key points, got 0; no sources cited; confidence 0.30 below 0.6.
+   55  judge       gap                plan misses: compliance and data residency
+   56  judge       verdict            give_up after round 1 (budget: 8 of 8 model calls used)
+   56  synthesizer partial            3 gap(s)
+```
+
+Model usage (simulated tokens):
+
+| role | calls | failed | input tokens | output tokens |
+|---|---|---|---|---|
+| planner | 1 |  | 80 | 103 |
+| worker | 4 | 1 | 260 | 257 |
+| judge | 2 |  | 431 | 35 |
+| coverage | 1 |  | 82 | 13 |
+| synthesizer | 1 |  | 247 | 82 |
+| **total** | **9** | 1 | 1,100 | 490 |
+
+Final answer:
+
+```text
+Answer to: Should a 12 person startup move its backend from Heroku to AWS, Fly.io or Render this quarter?
+
+[Cost comparison] Cost comparison does not block the move if it is handled in phase one.
+
+Not covered with enough confidence: Migration effort, Operational risk, compliance and data residency. Treat the answer as partial.
+```
+
 ## chaos
 
 **Several things go wrong at once.** s1 times out once, s2 is sloppy, s3 is off topic, and the plan is missing a subtask. Each failure is routed to the mechanism built for it.
@@ -489,32 +539,32 @@ Four failures in one run, each handled by its own mechanism: the timeout by the 
 Run it: `foreman demo chaos`
 
 ```text
-    2  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
-    3  worker      start          s1  round 1
-    3  worker      retry          s1  attempt 1 failed (upstream timeout (call #1))
-    3  worker      backoff        s1  before attempt 2
-    4  worker      start          s2  round 1
-    4  worker      done           s2  attempt 1, confidence 0.30
-    4  worker      start          s3  round 1
-    4  worker      done           s3  attempt 1, confidence 0.90
-   53  worker      done           s1  attempt 2, confidence 0.82
-   55  judge       accept         s1  [llm] score 0.95. On topic and specific.
-   55  judge       reject         s2  [rules] score 0.00. Fix before resubmitting: summary too short (17 chars, need 120); summary contains placeholder text; needs at least 2 key points, got 0; no sources cited; confidence 0.30 below 0.6.
-   55  judge       reject         s3  [llm] score 0.35. Answer does not address 'Operational risk'. Stay on the subtask.
-   56  judge       gap                plan misses: compliance and data residency
-   56  judge       verdict            replan after round 1
-   56  planner     replan             s4:Compliance and data residency
-   57  worker      start          s2  round 2, with judge feedback
-   57  worker      done           s2  attempt 1, confidence 0.82
-   58  worker      start          s3  round 2, with judge feedback
-   58  worker      done           s3  attempt 1, confidence 0.82
-   58  worker      start          s4  round 2
-   59  worker      done           s4  attempt 1, confidence 0.82
-   60  judge       accept         s2  [llm] score 0.95. On topic and specific.
-   60  judge       accept         s3  [llm] score 0.95. On topic and specific.
-   60  judge       accept         s4  [llm] score 0.95. On topic and specific.
-   60  judge       verdict            accept after round 2
-   61  synthesizer complete           0 gap(s)
+    3  planner     plan               s1:Cost comparison, s2:Migration effort, s3:Operational risk
+    5  worker      start          s1  round 1
+    5  worker      retry          s1  attempt 1 failed (upstream timeout (call #1))
+    5  worker      backoff        s1  before attempt 2
+    5  worker      start          s2  round 1
+    5  worker      done           s2  attempt 1, confidence 0.30
+    7  worker      start          s3  round 1
+    7  worker      done           s3  attempt 1, confidence 0.90
+   55  worker      done           s1  attempt 2, confidence 0.82
+   58  judge       accept         s1  [llm] score 0.95. On topic and specific.
+   58  judge       reject         s2  [rules] score 0.00. Fix before resubmitting: summary too short (17 chars, need 120); summary contains placeholder text; needs at least 2 key points, got 0; no sources cited; confidence 0.30 below 0.6.
+   58  judge       reject         s3  [llm] score 0.35. Answer does not address 'Operational risk'. Stay on the subtask.
+   59  judge       gap                plan misses: compliance and data residency
+   59  judge       verdict            replan after round 1
+   60  planner     replan             s4:Compliance and data residency
+   61  worker      start          s2  round 2, with judge feedback
+   61  worker      done           s2  attempt 1, confidence 0.82
+   64  worker      start          s3  round 2, with judge feedback
+   64  worker      done           s3  attempt 1, confidence 0.82
+   64  worker      start          s4  round 2
+   64  worker      done           s4  attempt 1, confidence 0.82
+   66  judge       accept         s2  [llm] score 0.95. On topic and specific.
+   67  judge       accept         s3  [llm] score 0.95. On topic and specific.
+   67  judge       accept         s4  [llm] score 0.95. On topic and specific.
+   67  judge       verdict            accept after round 2
+   68  synthesizer complete           0 gap(s)
 ```
 
 Model usage (simulated tokens):

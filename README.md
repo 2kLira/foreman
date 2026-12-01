@@ -3,7 +3,8 @@
 [![ci](https://github.com/2kLira/foreman/actions/workflows/ci.yml/badge.svg)](https://github.com/2kLira/foreman/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-black)
 ![langgraph](https://img.shields.io/badge/LangGraph-1.x-black)
-![tests](https://img.shields.io/badge/tests-34%20passing-black)
+![tests](https://img.shields.io/badge/tests-52%20%2B%201.4k%20generated-black)
+![mypy](https://img.shields.io/badge/mypy-strict-black)
 
 A multi agent pipeline on LangGraph that is built to fail well. A **planner** splits a task, **workers** solve the pieces in parallel, a **judge** decides what is good enough, and a **synthesizer** answers using accepted work only.
 
@@ -37,13 +38,13 @@ flowchart TD
 
 The planner returns a typed `Plan` and LangGraph's `Send` API gives each subtask its own worker in the same superstep, so they run concurrently. Workers write into a dict through a merge reducer, which is what makes parallel writes safe, and the judge runs once after all of them return.
 
-The judge works in two layers. Deterministic rules go first (length, placeholders, key points, sources, a confidence floor). They cost nothing, and their violations go straight back to the worker as feedback. Answers that pass the rules get an LLM review for relevance and specificity, run concurrently across subtasks. Then the judge checks the plan as a whole for anything decision relevant that nobody was assigned.
+The judge works in two layers. Deterministic rules go first (length, placeholders, key points, sources, a confidence floor). They cost nothing, and their violations go straight back to the worker as feedback. Answers that pass the rules get an LLM review for relevance and specificity, run concurrently across subtasks, and answers that only just pass get a stricter audit. Then the judge checks the plan as a whole for anything decision relevant that nobody was assigned.
 
 Every superstep is checkpointed. If the process dies, a new one resumes the same thread, and workers that had already finished are restored instead of called again. When the automatic rounds run out, the graph can pause on an `interrupt()` and wait for a person instead of giving up.
 
 ## Scenarios
 
-Same task, same three subtasks, one injected failure each. All run offline and deterministically.
+Same task, same three subtasks, one injected failure each (ten scenarios). All run offline and deterministically.
 
 | scenario | what goes wrong | how the pipeline reacts | outcome |
 |---|---|---|---|
@@ -55,6 +56,7 @@ Same task, same three subtasks, one injected failure each. All run offline and d
 | `degraded` | s2's dependency is down for good | 3 rounds × 3 attempts, then stops | partial answer that names the gap |
 | `crash_resume` | process killed while s3 runs | resume from checkpoint, s1 and s2 restored | accept, 1 extra call |
 | `human_review` | same outage as `degraded` | pauses and asks; reviewer grants a round | accept in round 4 |
+| `over_budget` | `chaos`, capped at 8 model calls | no repair round once the budget is spent | partial, reason stated |
 | `chaos` | four of the above at once | each routed to its own mechanism | accept, 2 rounds |
 
 ```bash
@@ -66,13 +68,23 @@ foreman timeline degraded -o t.svg
 
 [docs/scenarios.md](docs/scenarios.md) has a timeline, the full trace, token usage and the final answer for every scenario. It is generated from real runs by [scripts/gen_scenario_docs.py](scripts/gen_scenario_docs.py), so it cannot drift from the code.
 
-## Does the judge actually help?
+## Measured, then fixed
 
-Scenarios show that each mechanism works. The benchmark shows what each one is worth. `foreman bench` runs the pipeline 4,800 times with a model that misbehaves at random, at rates from 0% to 50% per call, under four configurations.
+Scenarios show that each mechanism works. The benchmark shows what each one is worth. `foreman bench` runs the pipeline 6,000 times against a model that misbehaves at random, from 0% to 50% of calls, under five configurations.
 
-![correct answers by configuration](docs/img/bench-correct.svg)
+The first version of this benchmark exposed a flaw in my own judge. Without a judge, 38 to 46% of answers at a 30% fault rate quietly include garbage. The judge loop cut that to 11%, but not to zero, and every remaining case had the same cause: an off topic answer that mentions "maintenance cost" scored 0.75 for the subtask "Cost comparison", a narrow pass just above the 0.7 bar.
 
-At a 30% fault rate the full pipeline returns a correct, complete answer 88% of the time, against 37% for a single naive pass. The judge's other job matters as much. Without it, 38 to 46% of answers at that fault rate quietly include garbage; with it, that falls to 8 to 11%, and the difference is either fixed by the loop or reported as an honest gap. Every one of the remaining silent failures traces back to a single known weakness of the offline keyword judge, which [docs/benchmark.md](docs/benchmark.md) breaks down along with cost per configuration.
+So I added an audit layer aimed at exactly that band. Answers that pass by less than `audit_margin` get a stricter second review that checks the answer against the subtask's instructions instead of its title. Confident passes skip it.
+
+![silently wrong answers by configuration](docs/img/bench-wrong.svg)
+
+| at 30% faults | correct | silently wrong | model calls per run |
+|---|---|---|---|
+| naive single pass | 37% | 38% | 5.0 |
+| judge loop | 88% | 11% | 10.8 |
+| judge loop + audit (default) | **98%** | **0%** | 11.1 |
+
+The audit removes silent failures at every fault rate tested for about 0.3 extra calls per run, because it only fires on narrow passes. A property test now asserts that no bad answer ever ships with judge and audit on, over hundreds of generated fault combinations. Full tables and the correct answer chart are in [docs/benchmark.md](docs/benchmark.md).
 
 ## Design decisions
 
@@ -84,11 +96,31 @@ At a 30% fault rate the full pipeline returns a correct, complete answer 88% of 
 
 **Accepted work is final, and the synthesizer only sees accepted work.** Re-reviewing with a stochastic judge can flip a pass into a fail for no reason, and unreviewed text must never reach the answer.
 
-**Bounded by construction.** Rounds, attempts and plan size are capped, so the worst case cost is known before the run starts (78 model calls with the defaults). The meter tracks calls, tokens, latency and cost per role.
+**Bounded by construction, and proven.** Rounds, attempts and plan size are capped, so `worst_case_calls(cfg)` is known before the run starts (96 with the defaults). Hypothesis generates hundreds of fault and config combinations per test run and checks every one against that bound. On top of that, `max_model_calls` and `max_cost_usd` are hard budgets: once spent, no new round starts and the reason ships with the answer.
 
 **Honest failure.** When the pipeline stops, it says what is missing. It never fills the gap with a guess.
 
 The reasoning behind each, including alternatives I rejected, is in [docs/decisions.md](docs/decisions.md). Internals are in [docs/architecture.md](docs/architecture.md).
+
+## As a service
+
+```bash
+pip install -e ".[server]" && foreman serve        # or: docker build -t foreman . && docker run -p 8000:8000 foreman
+open "http://localhost:8000/?scenario=human_review"
+```
+
+The FastAPI service starts runs on background threads, streams their trace over Server-Sent Events, and exposes a paused human review as plain HTTP: `GET /runs/{id}` returns the question, `POST /runs/{id}/decision` answers it and the run continues. A small viewer at `/` drives the same API. OpenAPI docs are at `/docs`.
+
+```text
+POST /runs                    {"scenario": "chaos"} or {"task": "...", "human_review": true}
+GET  /runs/{id}               status, verdict, answer, pending question, usage per role
+GET  /runs/{id}/events        SSE: replay, then live, ends with a status event
+POST /runs/{id}/decision      {"action": "retry" | "accept_partial", "note": "..."}
+```
+
+<img src="docs/img/viewer.png" width="560" alt="live viewer">
+
+CI builds the Docker image and smoke tests the API inside it.
 
 ## Live runs
 
@@ -116,10 +148,11 @@ src/foreman/
   llm.py                provider protocol and usage meter
   providers/scripted.py offline providers with injectable and random faults
   providers/anthropic.py live provider
-  scenarios.py          the nine reproducible scenarios
+  scenarios.py          the ten reproducible scenarios
   bench.py              fault injection benchmark and charts
   timeline.py           SVG timelines from traces
-tests/                  34 tests
+  server.py, viewer.html  HTTP API with SSE and the live viewer
+tests/                  example tests, property tests, API tests
 docs/                   architecture, decisions, scenarios, benchmark
 ```
 
@@ -129,11 +162,13 @@ docs/                   architecture, decisions, scenarios, benchmark
 pytest
 ```
 
-The tests assert on behaviour rather than wording: which workers ran and how often, which judge layer rejected what, how the plan changed, that accepted work survives, that a resumed run makes exactly one extra call, that checkpoints survive on disk across checkpointer instances, that the synthesizer never sees unaccepted work, and that random fault runs are reproducible. CI runs lint, tests and every scenario on Python 3.10, 3.12 and 3.13.
+Three layers. Example tests pin each scenario's behaviour: which workers ran and how often, which judge layer rejected what, that a resumed run makes exactly one extra call, that checkpoints survive on disk. Property tests (Hypothesis) state what must hold for any fault script and any configuration: the run terminates with an answer, model calls stay within `worst_case_calls`, accepted work is never dispatched again, the synthesizer only sees accepted work, every gap is named in the answer, no round starts after a budget is spent, and with judge and audit on no bad answer ships. API tests cover the HTTP flow including human review over HTTP.
+
+The whole package passes `mypy --strict`. CI runs ruff, the format check, mypy, the tests and every scenario on Python 3.10, 3.12 and 3.13, then builds the Docker image and smoke tests it.
 
 ## Limitations
 
-The offline judge scores relevance by keyword overlap. That is enough to exercise the routing, and the benchmark shows exactly where it gets fooled; the live judge uses a model. Simulated token counts are estimates (about 4 characters per token) and prices default to placeholders you set with `FOREMAN_PRICE_IN` and `FOREMAN_PRICE_OUT`. Live mode is tested up to the API boundary; CI never calls a paid model.
+The offline reviewers score relevance by keyword overlap. That is enough to exercise the routing and to reproduce a realistic judge failure, but it is not semantic understanding; the live judge and audit are models. Simulated token counts are estimates (about 4 characters per token) and prices default to placeholders you set with `FOREMAN_PRICE_IN` and `FOREMAN_PRICE_OUT`. Live mode is tested up to the API boundary; CI never calls a paid model. The service keeps its run index in memory, so it is one process; the checkpointer is already pluggable for a shared store.
 
 ## Author
 

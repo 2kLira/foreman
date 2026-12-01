@@ -15,6 +15,7 @@ import argparse
 import sys
 import time
 from collections import Counter
+from typing import Any
 
 from rich.console import Console
 from rich.markup import escape
@@ -27,7 +28,7 @@ from .llm import Meter
 from .models import HumanDecision
 from .providers.scripted import ScriptedLLM
 from .scenarios import PLAN, SCENARIOS, TASK, play
-from .state import Event
+from .state import Event, PipelineState
 
 console = Console()
 
@@ -67,7 +68,7 @@ class LivePrinter:
         )
 
 
-def stats(state) -> dict:
+def stats(state: PipelineState) -> dict[str, Any]:
     runs = Counter(e.subtask for e in state["trace"] if e.node == "worker" and e.kind == "start")
     return {
         "verdict": state["verdict"],
@@ -104,7 +105,7 @@ def usage_table(meter: Meter, title: str = "usage") -> Table:
     return t
 
 
-def ask_human(payload: dict) -> HumanDecision:
+def ask_human(payload: dict[str, Any]) -> HumanDecision:
     console.print(
         Panel(
             f"{payload['question']}\n\nround {payload['round']}, gaps: {', '.join(payload['gaps'])}\n"
@@ -116,7 +117,7 @@ def ask_human(payload: dict) -> HumanDecision:
     )
     action = Prompt.ask("decision", choices=["retry", "accept_partial"], default="retry")
     note = Prompt.ask("note for the workers", default="")
-    return HumanDecision(action=action, note=note)
+    return HumanDecision(action="retry" if action == "retry" else "accept_partial", note=note)
 
 
 def demo_one(name: str, latency: float, interactive: bool) -> None:
@@ -203,10 +204,19 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--thread", default=None, help="thread id to start or resume")
     r.add_argument("--resume", action="store_true")
 
+    sv = sub.add_parser("serve", help="HTTP API with live viewer (needs the [server] extra)")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8000)
+
     sub.add_parser("graph", help="print the graph as Mermaid")
     args = p.parse_args(argv)
 
-    if args.cmd == "graph":
+    if args.cmd == "serve":
+        import uvicorn
+
+        console.print(f"foreman API on http://{args.host}:{args.port}  (viewer at /, docs at /docs)")
+        uvicorn.run("foreman.server:app", host=args.host, port=args.port, log_level="warning")
+    elif args.cmd == "graph":
         print(build_graph(ScriptedLLM(PLAN)).get_graph().draw_mermaid())
     elif args.cmd == "bench":
         from .bench import main as bench_main

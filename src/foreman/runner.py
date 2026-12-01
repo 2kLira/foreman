@@ -12,8 +12,10 @@ from __future__ import annotations
 import time
 import uuid
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Command
 
 from .graph import PipelineConfig, build_graph, initial_state, make_checkpointer
@@ -31,13 +33,13 @@ class Execution:
         llm: LLM,
         cfg: PipelineConfig | None = None,
         *,
-        checkpointer=None,
+        checkpointer: BaseCheckpointSaver[str] | None = None,
         thread_id: str | None = None,
     ) -> None:
         self.checkpointer = checkpointer or make_checkpointer()
         self.graph = build_graph(llm, cfg, self.checkpointer)
         self.thread_id = thread_id or uuid.uuid4().hex[:8]
-        self.config = {"recursion_limit": 100, "configurable": {"thread_id": self.thread_id}}
+        self.config: RunnableConfig = {"recursion_limit": 100, "configurable": {"thread_id": self.thread_id}}
         self.interrupt: dict[str, Any] | None = None
 
     def start(self, task: str, on_event: OnEvent | None = None, decide: Decide | None = None) -> PipelineState:
@@ -58,10 +60,14 @@ class Execution:
         return self.interrupt is not None
 
     def state(self) -> PipelineState:
-        return self.graph.get_state(self.config).values
+        return cast(PipelineState, self.graph.get_state(self.config).values)
 
     def _drive(
-        self, inp, on_event: OnEvent | None, decide: Decide | None, resumed_at: float | None = None
+        self,
+        inp: PipelineState | Command[Any] | None,
+        on_event: OnEvent | None,
+        decide: Decide | None,
+        resumed_at: float | None = None,
     ) -> PipelineState:
         while True:
             self.interrupt = None

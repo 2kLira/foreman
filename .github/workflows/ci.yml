@@ -16,7 +16,23 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
-      - run: ruff check src tests
+      - run: ruff check src tests scripts
+      - run: ruff format --check src tests scripts
+      - run: mypy
       - run: pytest
       - name: Run every scenario offline
         run: foreman demo
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t foreman .
+      - name: Smoke test the API
+        run: |
+          docker run -d -p 8000:8000 --name api foreman
+          for i in $(seq 1 20); do curl -sf localhost:8000/healthz && break; sleep 1; done
+          id=$(curl -sf -X POST localhost:8000/runs -H 'content-type: application/json' \
+               -d '{"scenario":"chaos","latency_scale":0}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
+          sleep 2
+          curl -sf localhost:8000/runs/$id | grep -q '"verdict":"accept"'
